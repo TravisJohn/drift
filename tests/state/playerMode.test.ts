@@ -35,6 +35,26 @@ describe('PlayerMode', () => {
     expect(mode.exitToRoaming()).toEqual({ from: 'onSalvage', to: 'roaming' });
   });
 
+  it('enters the Hadal ascent only from roaming, and returns to roaming after', () => {
+    const mode = new PlayerMode();
+    expect(mode.enterAscent()).toEqual({ from: 'roaming', to: 'onAscent' });
+    expect(() => mode.enterSalvage()).toThrow(/cannot enter onSalvage from onAscent/);
+    expect(mode.exitToRoaming()).toEqual({ from: 'onAscent', to: 'roaming' });
+  });
+
+  it('counts both away missions, and nothing else, as away from the ship', () => {
+    const mode = new PlayerMode();
+    expect(mode.isAway).toBe(false);
+    mode.enterAscent();
+    expect(mode.isAway).toBe(true);
+    mode.exitToRoaming();
+    mode.enterSalvage();
+    expect(mode.isAway).toBe(true);
+    mode.exitToRoaming();
+    mode.enterCombat();
+    expect(mode.isAway).toBe(false);
+  });
+
   it('exitToRoaming while already roaming is a programming error', () => {
     expect(() => new PlayerMode().exitToRoaming()).toThrow(/already roaming/);
   });

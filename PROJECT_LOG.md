@@ -1706,3 +1706,66 @@ view. Explored first, then the author said to prototype it.
   checkpoint-2026-11-29-c) before their own playtest, to clear the way
   for the next feature. Feel (roll, camera lag, ship size, 90 degree
   view) and F2 frame rate in the author's browser are still unjudged.
+
+## 2026-11-29 - Hadal ascent approved (branch experiment/hadal-ascent)
+
+**Why:** the author asked for an isolated platforming game: a robot on a
+dark deep-ocean planet that jumps and floats, climbing bottom to top. They
+showed a screenshot of an existing underwater game for mood only.
+
+Decided with the author:
+- Story tie-in: a new destination, Hadal, with an away mission offered on
+  the Tactical tab while docked there (the Vesper pattern). A separate
+  diving robot, not the hover drone.
+- 2.5D blocky 3D, side view, play on one plane.
+- One handcrafted climb with checkpoints, stored as data.
+- Floating drains a battery that recharges on ledges; falling only costs
+  height.
+
+PRD section 11 and ARCHITECTURE.md section 6c record the scope, files and
+milestones (A1 grey boxes, A2 story wiring, A3 look, A4 sound and polish).
+Flagged risks: darkness is the costly part on the P630 (plan: one headlamp
+without shadows, fog, baked shading); the save record must accept old saves
+when the new flag is added.
+
+### 2026-11-29 - A1 grey boxes: the climb is playable (branch experiment/hadal-ascent)
+
+The whole Hadal climb runs in plain boxes, reached for now only by a dev
+shortcut: open `http://127.0.0.1:5173/?ascent` with `npm run dev` and press
+Begin/Continue. The Hadal destination and Tactical tab entry are A2.
+
+- `content/hadalLevel.ts`: one handcrafted climb, 24 by 91 tiles (about
+  225 m), four checkpoints. Sections bottom up: sea floor, a shaft of
+  one-way ledges, two float gaps, a rock chimney, open water to the surface.
+- `ascent/ascentLevel.ts` (text rows to tiles, validation),
+  `ascent/tilePhysics.ts` (box against tiles, one axis at a time; ledges
+  hold only from above), `ascent/robotController.ts` (run, jump with coyote
+  time and a jump buffer, tap for a small hop, float, battery),
+  `ascent/ascentRun.ts` (checkpoints, falls, tether, recall, surfacing),
+  `ascent/ascentCamera.ts` (side follow with look-ahead and an upward lean),
+  `ascent/ascentRenderer.ts` (two instanced meshes, colour baked per row,
+  through the game's own WebGLRenderer), `ui/ascentOverlay.ts` (depth and
+  battery HUD, notices, pause, results; owns its keys).
+- Falls: the ship's tether catches the robot 3 tiles below its last
+  checkpoint and winches it back, so a fall costs at most the climb since
+  that checkpoint. R winches back on request: the way out if ever stuck.
+- Game wiring: player mode `onAscent` and `PlayerMode.isAway` (Vesper and
+  the climb silence the cabin the same way); the climb draws instead of
+  the ship view; the ship HUD hides under the see-through feed (`Hud.setHidden`).
+- Shared: `config/widen.ts` (the `Widen` config type, moved out of
+  `combat/combatTypes.ts` so the climb can use it too). Tuning in
+  `gameConfig.ascent`.
+- Bug found by test and fixed before landing: floating fought gravity
+  instead of replacing it, so the drift settled at 3.4 tiles/s, not 1.4.
+- Level check: `tests/content/hadalLevel.test.ts` plays the real level with
+  the real controller from every spot it can stand on. It reaches the
+  surface and every checkpoint, and with the float disabled it cannot
+  finish (the wide gaps really need it), though it still reaches checkpoint 1.
+- Checked in the preview: keys move and jump, a held jump floats (battery
+  79% after about a second, back to 100% on landing), the jump onto the
+  first step reads 225 to 220 m, Esc pauses, Q returns to the ship with
+  its HUD and view intact. No console errors.
+- Not yet judged: how it feels to play (only the author can say), and frame
+  cost on the P630 (measured in A3, when the real look goes in). The grey
+  boxes are lit brighter than the final look so the layout reads while tuning.
+- Tests: 870 pass (65 new). Lint and build pass.

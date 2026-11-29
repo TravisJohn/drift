@@ -68,6 +68,14 @@ export class Hud {
     if (text !== null) this.perf.textContent = text;
   }
 
+  /**
+   * Hide the whole ship HUD while a see-through away-mission feed (the
+   * Hadal ascent) is up, so ship lines and prompts do not show over it.
+   */
+  setHidden(hidden: boolean): void {
+    this.root.hidden = hidden;
+  }
+
   dispose(): void {
     this.root.remove();
   }

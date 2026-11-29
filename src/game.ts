@@ -70,6 +70,7 @@ import { CombatSounds } from './combat/combatSounds';
 import type { DifficultyId } from './combat/combatTypes';
 import { type SalvageOutcome, VesperOverlay } from './ui/vesperOverlay';
 import { VesperSounds } from './salvage/vesperSounds';
+import { AscentOverlay } from './ui/ascentOverlay';
 import { cellRoomIds, VESPER_LOCATION_ID } from './content/vesperDeckPlan';
 import { type DashboardData, buildDashboardData } from './ui/dashboardModel';
 import { type HologramPlacement, ShipHologram } from './world/ship/shipHologram';
@@ -166,6 +167,8 @@ export class Game {
     this.audio.isLoopPlaying('music_vesper'),
   );
   private readonly salvage = new VesperOverlay({ audio: this.salvageSounds });
+  // --- Hadal ascent: the diving robot's climb (src/ascent) ---
+  private readonly ascent = new AscentOverlay();
   private readonly hologram = new ShipHologram(shipLayout);
   private readonly bridgeRoom: RoomSpec;
   private readonly hologramAtTable: HologramPlacement;
@@ -435,6 +438,11 @@ export class Game {
     this.appState.start();
     this.progress.dock(this.shipState.locationId);
     this.events.emit('app:started');
+    // Dev shortcut while the climb is built (A1): `?ascent` drops straight
+    // into the Hadal ascent so its feel can be tuned without the journey.
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ascent')) {
+      this.startAscent();
+    }
   }
 
   dispose(): void {
@@ -450,6 +458,7 @@ export class Game {
     this.dashboard.close();
     this.combat.close();
     this.salvage.close();
+    this.ascent.close();
     this.hologram.dispose();
     this.audio.dispose();
     this.powerCountdown.update(null);
@@ -510,7 +519,8 @@ export class Game {
       this.pauseMenu.isOpen ||
       this.dashboard.isOpen ||
       this.combat.isOpen ||
-      this.salvage.isOpen;
+      this.salvage.isOpen ||
+      this.ascent.isOpen;
 
     // Title / pause: time stands still, but the ship keeps breathing and
     // audio fades keep moving so nothing pops when the player returns.
@@ -571,6 +581,11 @@ export class Game {
       this.salvage.update(dt);
     }
 
+    if (this.playerMode.mode === 'onAscent') {
+      // The robot climbs on Hadal; the ship waits behind the feed.
+      this.ascent.update(dt);
+    }
+
     if (this.playerMode.mode === 'atDashboard') {
       this.dashboardView = dashboardPose(this.bridgeRoom, this.elapsed);
       this.dashboardRefresh += dt;
@@ -627,7 +642,7 @@ export class Game {
   private animateCabin(dt: number): void {
     this.elapsed += dt;
     const level = this.cabinPower.level;
-    const hearCabin = this.appState.isPlaying && this.playerMode.mode !== 'onSalvage';
+    const hearCabin = this.appState.isPlaying && !this.playerMode.isAway;
     this.powerCountdown.update(hearCabin ? this.cabinPower.voiceOffset : null);
     this.scene.environmentIntensity = gameConfig.rendering.environmentIntensity * level;
     this.ship.update(this.elapsed, level);
@@ -693,7 +708,7 @@ export class Game {
       engine: way,
       nearEngine,
       outside: this.droneOutside,
-      muted: this.playerMode.mode === 'onSalvage',
+      muted: this.playerMode.isAway,
     });
     this.audio.setLoopGain('music_vesper', this.salvageSounds.muted ? 0 : 1);
     this.audio.update(dt);
@@ -866,6 +881,29 @@ export class Game {
     this.events.emit('salvage:started');
   }
 
+  /**
+   * Lower the diving robot for the Hadal ascent. Its feed covers the screen
+   * until it is back. A1: reached only through the dev shortcut; A2 adds
+   * the Hadal destination and the Tactical tab entry.
+   */
+  private startAscent(): void {
+    this.events.emit('player:modeChanged', this.playerMode.enterAscent());
+    this.releaseControls();
+    this.powerCountdown.update(null);
+    this.warpIntercom.stop();
+    this.setDockedSoundscape(false);
+    // The climb's feed is see-through, unlike Vesper's: hide the ship HUD under it.
+    this.hud.setHidden(true);
+    this.ascent.open({ onEnd: () => this.endAscent() });
+  }
+
+  /** The robot is back aboard (surfaced or recalled): the ship's sounds return. */
+  private endAscent(): void {
+    this.hud.setHidden(false);
+    this.setDockedSoundscape(true);
+    this.events.emit('player:modeChanged', this.playerMode.exitToRoaming());
+  }
+
   /** The drone is back aboard: return to the deck, on the tactical tab. */
   private endSalvage(outcome: SalvageOutcome, runs: number, cells: number): void {
     const recruit =
@@ -934,6 +972,12 @@ export class Game {
   }
 
   private render(alpha: number): void {
+    if (this.ascent.isOpen) {
+      // The climb draws its own scene into the shared canvas; the ship view waits.
+      this.ascent.render(this.renderer, alpha);
+      this.lastFrameAt = null;
+      return;
+    }
     if (this.salvage.isOpen) {
       // Like a fight, the drone feed covers the screen: skip the 3D view.
       this.salvage.render();

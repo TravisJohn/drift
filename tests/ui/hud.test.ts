@@ -28,3 +28,17 @@ describe('Hud performance readout (F2)', () => {
     expect(perf().classList.contains('visible')).toBe(false);
   });
 });
+
+describe('Hud hiding (away-mission feeds)', () => {
+  it('hides the whole ship HUD, subtitles included, and shows it again', () => {
+    document.body.innerHTML = '';
+    const hud = new Hud();
+    hud.setSubtitle('Good cycle.');
+    const root = document.getElementById('hud') as HTMLElement;
+    hud.setHidden(true);
+    expect(root.hidden).toBe(true);
+    hud.setHidden(false);
+    expect(root.hidden).toBe(false);
+    expect(root.querySelector('.subtitle')?.classList.contains('visible')).toBe(true);
+  });
+});

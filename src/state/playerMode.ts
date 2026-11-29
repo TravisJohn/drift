@@ -9,11 +9,19 @@
  * atTerminal (puzzle overlay, M5), cinematic (exterior travel view, M4),
  * atDashboard (the bridge holo-table's ship overview), inCombat (a
  * tactical fight on the hologram), onSalvage (the drone's away mission
- * on another station's deck, seen through its camera feed).
+ * on another station's deck, seen through its camera feed), onAscent (the
+ * diving robot's climb on Hadal, seen through its feed).
  */
 
 export type PlayerModeId =
-  'roaming' | 'atHelm' | 'atTerminal' | 'cinematic' | 'atDashboard' | 'inCombat' | 'onSalvage';
+  | 'roaming'
+  | 'atHelm'
+  | 'atTerminal'
+  | 'cinematic'
+  | 'atDashboard'
+  | 'inCombat'
+  | 'onSalvage'
+  | 'onAscent';
 
 export interface PlayerModeChange {
   readonly from: PlayerModeId;
@@ -49,6 +57,15 @@ export class PlayerMode {
 
   enterSalvage(): PlayerModeChange {
     return this.transition('onSalvage', ['roaming']);
+  }
+
+  enterAscent(): PlayerModeChange {
+    return this.transition('onAscent', ['roaming']);
+  }
+
+  /** Away on a mission: the ship's own sounds and announcements fall quiet. */
+  get isAway(): boolean {
+    return this._mode === 'onSalvage' || this._mode === 'onAscent';
   }
 
   enterCinematic(): PlayerModeChange {

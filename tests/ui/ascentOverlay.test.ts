@@ -1,0 +1,152 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as THREE from 'three';
+import type { AscentFrame } from '../../src/ascent/ascentRenderer';
+import { standingSpot } from '../../src/ascent/ascentLevel';
+import { AscentOverlay, type AscentCallbacks, formatClimbTime } from '../../src/ui/ascentOverlay';
+
+const DT = 1 / 60;
+
+function press(code: string, options: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', { code, cancelable: true, ...options });
+  document.dispatchEvent(event);
+  return event;
+}
+
+function release(code: string): void {
+  document.dispatchEvent(new KeyboardEvent('keyup', { code }));
+}
+
+describe('AscentOverlay', () => {
+  let overlay: AscentOverlay;
+  let onEnd: ReturnType<typeof vi.fn<AscentCallbacks['onEnd']>>;
+  let frames: AscentFrame[];
+  let disposed: number;
+
+  beforeEach(() => {
+    frames = [];
+    disposed = 0;
+    // No WebGL in jsdom: a drawer that records what it was asked to draw.
+    overlay = new AscentOverlay({
+      makeDrawer: () => ({
+        render: (_renderer, frame) => frames.push(frame),
+        dispose: () => {
+          disposed += 1;
+        },
+      }),
+      aspect: () => 16 / 9,
+    });
+    onEnd = vi.fn<AscentCallbacks['onEnd']>();
+    overlay.open({ onEnd });
+  });
+
+  afterEach(() => overlay.close());
+
+  const run = () => {
+    const state = overlay.state;
+    if (!state) throw new Error('overlay closed');
+    return state;
+  };
+
+  it('opens the HUD with the start depth, a full battery and marker 0', () => {
+    const root = document.getElementById('ascent');
+    expect(root).not.toBeNull();
+    expect(root?.querySelector('.depth')?.textContent).toMatch(/ m$/);
+    expect(root?.querySelector('.battery')?.getAttribute('aria-valuenow')).toBe('100');
+    expect(root?.querySelector('.marker')?.textContent).toMatch(/^Marker 0 \/ \d+$/);
+  });
+
+  it('moves the robot with the keys it owns, and lets go when the key comes up', () => {
+    const x0 = run().robot.body.x;
+    press('KeyD');
+    for (let i = 0; i < 20; i += 1) overlay.update(DT);
+    expect(run().robot.body.x).toBeGreaterThan(x0);
+    release('KeyD');
+    for (let i = 0; i < 30; i += 1) overlay.update(DT);
+    expect(run().robot.vx).toBe(0);
+  });
+
+  it('swallows Space so the page does not scroll, and jumps on it', () => {
+    const event = press('Space');
+    expect(event.defaultPrevented).toBe(true);
+    overlay.update(DT);
+    expect(run().robot.vy).toBeGreaterThan(0);
+  });
+
+  it('pauses on Esc: the climb stands still until resumed', () => {
+    press('Escape');
+    expect(overlay.isPaused).toBe(true);
+    press('KeyD');
+    const x = run().robot.body.x;
+    for (let i = 0; i < 20; i += 1) overlay.update(DT);
+    expect(run().robot.body.x).toBe(x);
+    press('Escape');
+    expect(overlay.isPaused).toBe(false);
+  });
+
+  it('returns to the ship from the pause on Q, as abandoned, and cleans up', () => {
+    for (let i = 0; i < 30; i += 1) overlay.update(DT);
+    press('Escape');
+    press('KeyQ');
+    expect(onEnd).toHaveBeenCalledWith('abandoned', expect.closeTo(0.5, 5));
+    expect(overlay.isOpen).toBe(false);
+    expect(document.getElementById('ascent')).toBeNull();
+    expect(disposed).toBe(1);
+    // Keys no longer reach a closed overlay.
+    expect(() => press('KeyD')).not.toThrow();
+  });
+
+  it('winches back to the last checkpoint on R and says so', () => {
+    const r = run();
+    r.robot.placeAt(10.5, 30);
+    press('KeyR');
+    const start = standingSpot(r.level, r.level.start);
+    expect(r.robot.body.x).toBe(start.x);
+    const notice = document.querySelector<HTMLElement>('#ascent .notice');
+    expect(notice?.hidden).toBe(false);
+    expect(notice?.textContent).toMatch(/marker 0/);
+  });
+
+  it('shows the climb time on surfacing, and Enter returns to the ship as surfaced', () => {
+    const r = run();
+    const [exit] = r.level.exits;
+    if (!exit) throw new Error('the climb has no exit');
+    r.robot.placeAt(exit.col + 0.5, exit.row - 1.6);
+    r.robot.grounded = true;
+    press('Space');
+    for (let i = 0; i < 40 && r.mode === 'climbing'; i += 1) overlay.update(DT);
+    expect(r.mode).toBe('surfaced');
+    const results = [...document.querySelectorAll<HTMLElement>('#ascent .panel')].find((p) =>
+      p.textContent?.includes('Surfaced'),
+    );
+    expect(results?.hidden).toBe(false);
+    press('Enter');
+    expect(onEnd).toHaveBeenCalledWith('surfaced', expect.any(Number));
+    expect(overlay.isOpen).toBe(false);
+  });
+
+  it('draws between the last two steps, so motion is smooth at any frame rate', () => {
+    press('KeyD');
+    for (let i = 0; i < 20; i += 1) overlay.update(DT);
+    const before = run().robot.body.x;
+    overlay.update(DT);
+    const after = run().robot.body.x;
+    overlay.render({} as THREE.WebGLRenderer, 0.5);
+    const frame = frames.at(-1);
+    expect(frame?.robotX).toBeCloseTo((before + after) / 2, 9);
+  });
+
+  it('pauses itself when the page is hidden', () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(overlay.isPaused).toBe(true);
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+  });
+});
+
+describe('formatClimbTime', () => {
+  it('shows minutes and zero-padded seconds', () => {
+    expect(formatClimbTime(0)).toBe('0:00');
+    expect(formatClimbTime(65.9)).toBe('1:05');
+    expect(formatClimbTime(600)).toBe('10:00');
+  });
+});

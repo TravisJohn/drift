@@ -1694,3 +1694,141 @@
     display: none;
   }
 }
+
+/* ===== Hadal ascent: the diving unit's feed over the climb (ui/ascentOverlay.ts) ===== */
+#ascent {
+  --paper: #e6f1f4;
+  --quiet: #8fb0bb;
+  --teal: #4fd1c5;
+  --amber: #f2b45a;
+  --mono: Consolas, 'Courier New', monospace;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  color: var(--paper);
+  font:
+    15px 'Segoe UI',
+    Arial,
+    sans-serif;
+  user-select: none;
+}
+
+#ascent [hidden] {
+  display: none !important;
+}
+
+#ascent .title {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  font: 600 13px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+
+#ascent .gauge {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  display: grid;
+  grid-template-columns: auto 160px;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 16px;
+  border: 1px solid rgba(143, 176, 187, 0.35);
+  border-radius: 8px;
+  background: rgba(3, 10, 16, 0.72);
+}
+
+#ascent .label {
+  font: 12px var(--mono);
+  color: var(--quiet);
+  text-transform: uppercase;
+}
+
+#ascent .depth {
+  font: 700 22px var(--mono);
+}
+
+#ascent .battery {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(143, 176, 187, 0.2);
+  overflow: hidden;
+}
+
+#ascent .battery i {
+  display: block;
+  height: 100%;
+  background: var(--teal);
+}
+
+#ascent .battery.active i {
+  box-shadow: 0 0 10px var(--teal);
+}
+
+#ascent .battery.low i {
+  background: var(--amber);
+}
+
+#ascent .marker {
+  grid-column: 1 / -1;
+  font: 12px var(--mono);
+  color: var(--quiet);
+}
+
+#ascent .notice {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: rgba(3, 10, 16, 0.78);
+  font: 14px var(--mono);
+  color: var(--amber);
+}
+
+#ascent .hint {
+  position: absolute;
+  right: 22px;
+  bottom: 22px;
+  max-width: 46ch;
+  text-align: right;
+  font: 12px var(--mono);
+  color: var(--quiet);
+}
+
+#ascent .panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 320px;
+  padding: 24px 32px;
+  border: 1px solid rgba(143, 176, 187, 0.45);
+  border-radius: 10px;
+  background: rgba(3, 10, 16, 0.88);
+  text-align: center;
+}
+
+#ascent .panel h2 {
+  margin: 0 0 8px;
+  font: 700 22px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#ascent .panel p {
+  margin: 6px 0;
+  color: var(--quiet);
+}
+
+#ascent .panel .time {
+  display: block;
+  margin: 4px 0 10px;
+  font: 700 32px var(--mono);
+  color: var(--teal);
+}

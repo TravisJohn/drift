@@ -7,21 +7,8 @@
  * DOM, the canvas or audio, so the rules can be tested on their own.
  */
 import type { gameConfig } from '../config/gameConfig';
+import type { Widen } from '../config/widen';
 import type { Vec2 } from './vec2';
-
-/**
- * A config shape with its literal values loosened (3 → number, a fixed
- * tuple → an array), so tests can pass their own tuning.
- */
-type Widen<T> = T extends number
-  ? number
-  : T extends boolean
-    ? boolean
-    : T extends string
-      ? string
-      : T extends readonly (infer U)[]
-        ? readonly Widen<U>[]
-        : { readonly [K in keyof T]: Widen<T[K]> };
 
 export type CombatSettings = Widen<typeof gameConfig.combat>;
 export type DifficultyId = keyof CombatSettings['difficulty'];

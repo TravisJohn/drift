@@ -709,6 +709,62 @@ export const gameConfig = {
     resultsDelay: 1.4,
   },
 
+  /**
+   * Hadal ascent: the diving robot's climb (src/ascent, PRD section 11).
+   * Distances are in tiles (one tile = one unit), times in seconds.
+   * Gravity is low and the fall speed capped: the robot is underwater.
+   */
+  ascent: {
+    /** The robot's collision box, half width and half height. */
+    halfWidth: 0.32,
+    halfHeight: 0.42,
+    runSpeed: 5,
+    /** How fast horizontal speed approaches the target, tiles/s². */
+    groundAccel: 38,
+    airAccel: 16,
+    gravity: 20,
+    /**
+     * Gives a jump of about 3.3 tiles: jumpSpeed² / (2 · gravity). The
+     * level (content/hadalLevel.ts) is laid out for a rise of 3 rows.
+     */
+    jumpSpeed: 11.5,
+    /** Releasing jump while rising keeps this share of the upward speed. */
+    jumpCut: 0.45,
+    maxFallSpeed: 12,
+    /** Grace after walking off a ledge, and an early press remembered. */
+    coyoteSeconds: 0.1,
+    jumpBufferSeconds: 0.12,
+    float: {
+      /** Fastest fall while floating, tiles/s. */
+      fallSpeed: 1.4,
+      /** How quickly a fast fall is slowed to the float speed (rate /s). */
+      grip: 10,
+      /** Battery is 0..1. A full charge floats for about 2.5 s. */
+      drainPerSecond: 0.4,
+      rechargePerSecond: 1.6,
+    },
+    /** A landing at least this many tiles below the jump's peak is a fall. */
+    fallReportTiles: 4,
+    /**
+     * The ship's tether catches the robot this far below the last
+     * checkpoint and winches it back there: falling never costs more.
+     */
+    tetherCatchTiles: 3,
+    /** The depth readout's scale: metres of water per tile. */
+    metresPerTile: 2.5,
+    /** Seconds a HUD notice (checkpoint, tether, battery) stays up. */
+    noticeSeconds: 2.4,
+    /** Follow camera: distance back, upward lean, look-ahead, smoothing. */
+    camera: {
+      distance: 15,
+      fov: 50,
+      lean: 1.6,
+      lookAhead: 1.8,
+      followRate: 4,
+      lookAheadRate: 2,
+    },
+  },
+
   /** Debug flags, toggled via Vite env (`VITE_DEBUG=true npm run dev`). */
   debug: {
     enabled: import.meta.env?.VITE_DEBUG === 'true',
