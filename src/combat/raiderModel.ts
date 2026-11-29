@@ -7,6 +7,7 @@ const paint = {
   belly: [91, 104, 112],
   canopy: [77, 163, 189],
   oxide: [218, 92, 61],
+  teal: [72, 190, 186],
   gold: [247, 185, 77],
   intake: [26, 35, 44],
   lamp: [246, 124, 85],
@@ -36,11 +37,30 @@ for (const key of Object.keys(paint) as Paint[]) {
   );
 }
 
+/** Whose fighter it is: the raiders' rust, the commander's gold, or the pilot's own teal. */
+export type Livery = 'raider' | 'commander' | 'player';
+
+interface LiverySpec {
+  readonly accent: Paint;
+  /** The fins' outer coat. */
+  readonly finTip: Paint;
+  /** The running lights in the intakes. */
+  readonly lamp: Paint;
+  /** How high the fins rise. */
+  readonly finHeight: number;
+}
+
+const LIVERIES: Record<Livery, LiverySpec> = {
+  raider: { accent: 'oxide', finTip: 'alloy', lamp: 'lamp', finHeight: 9.2 },
+  commander: { accent: 'gold', finTip: 'gold', lamp: 'core', finHeight: 12 },
+  player: { accent: 'teal', finTip: 'alloy', lamp: 'lamp', finHeight: 9.2 },
+};
+
 /** Closed cross sections run nose-to-tail, wing-root-to-tip or fin-root-to-tip. */
-function makeFighter(commander: boolean) {
+function makeFighter(livery: LiverySpec) {
   const vertices: Point[] = [];
   const faces: Face[] = [];
-  const accent = commander ? 'gold' : 'oxide';
+  const accent = livery.accent;
 
   function section(points: Point[]) {
     const ids = points.map((point) => vertices.push(point) - 1);
@@ -175,7 +195,7 @@ function makeFighter(commander: boolean) {
       [x + 1.18, -0.09, -10.1],
       [x - 1.18, -0.09, -10.1],
     ]);
-    face(light.ids, commander ? 'core' : 'lamp', [x, 0, -9]);
+    face(light.ids, livery.lamp, [x, 0, -9]);
 
     // Splayed fins rise above the canopy and catch the light even nose-on.
     const fin = (x: number, y: number, lead: number, trail: number, w: number): Point[] => [
@@ -184,7 +204,7 @@ function makeFighter(commander: boolean) {
       [side * (x + w), y, trail],
       [side * (x - w), y, trail],
     ];
-    const tip = commander ? 12 : 9.2;
+    const tip = livery.finHeight;
     shell(
       [
         fin(7.2, 2.7, 0.3, 12.1, 0.65),
@@ -192,7 +212,7 @@ function makeFighter(commander: boolean) {
         fin(10.1, tip - 1.3, 7.9, 14, 0.34),
         fin(10.6, tip, 9.4, 14.2, 0.25),
       ],
-      ['graphite', accent, commander ? 'gold' : 'alloy'],
+      ['graphite', accent, livery.finTip],
       'graphite',
       accent,
     );
@@ -200,9 +220,14 @@ function makeFighter(commander: boolean) {
   return { vertices, faces };
 }
 
-const fighter = makeFighter(false);
-const commandFighter = makeFighter(true);
+// Built once at load; every frame only rotates and projects them.
+const models = {
+  raider: makeFighter(LIVERIES.raider),
+  commander: makeFighter(LIVERIES.commander),
+  player: makeFighter(LIVERIES.player),
+} satisfies Record<Livery, ReturnType<typeof makeFighter>>;
 
+/** A raider (or the commander) as seen from the cockpit or the chase camera. */
 export function drawRaiderModel(
   ctx: CanvasRenderingContext2D,
   centre: CameraPoint,
@@ -212,7 +237,25 @@ export function drawRaiderModel(
   bank: number,
   commander: boolean,
 ): void {
-  const model = commander ? commandFighter : fighter;
+  drawFighterModel(ctx, centre, frame, scale, heading, bank, commander ? 'commander' : 'raider');
+}
+
+/**
+ * A fighter in any livery. `heading` is relative to the camera (0 flies
+ * straight away from it), `bank` rolls it (positive raises the right wing),
+ * and `thrust` scales the exhaust glow (1 normal, more for a boost).
+ */
+export function drawFighterModel(
+  ctx: CanvasRenderingContext2D,
+  centre: CameraPoint,
+  frame: ScreenFrame,
+  scale: number,
+  heading: number,
+  bank: number,
+  livery: Livery,
+  thrust = 1,
+): void {
+  const model = models[livery];
   const ch = Math.cos(heading),
     sh = Math.sin(heading),
     cb = Math.cos(bank),
@@ -234,9 +277,9 @@ export function drawRaiderModel(
         frame,
       );
       if (!at) continue;
-      const radius = Math.max(1.6, 6.4 * scale * at.scale);
+      const radius = Math.max(1.6, 6.4 * thrust * scale * at.scale);
       const bloom = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, radius);
-      bloom.addColorStop(0, `rgba(255,174,97,${0.64 * facing})`);
+      bloom.addColorStop(0, `rgba(255,174,97,${Math.min(0.9, 0.64 * facing * thrust)})`);
       bloom.addColorStop(1, 'rgba(244,102,47,0)');
       ctx.fillStyle = bloom;
       ctx.fillRect(at.x - radius, at.y - radius, radius * 2, radius * 2);
@@ -285,5 +328,27 @@ export function drawRaiderModel(
     ctx.closePath();
     ctx.fillStyle = swatches.get(face.material)![shade]!;
     ctx.fill();
+  }
+  // Seen up close (the pilot's own fighter), the flat nozzle caps need a hot
+  // glow over them, or they read as painted hexagons rather than engines.
+  if (livery === 'player' && facing > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const x of [-7, 7]) {
+      const v = rotate([x, -0.2, 13.8]);
+      const at = project(
+        { x: centre.x + v.x * scale, y: centre.y + v.y * scale, z: centre.z + v.z * scale },
+        frame,
+      );
+      if (!at) continue;
+      const radius = 2.6 * thrust * scale * at.scale;
+      const core = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, radius);
+      core.addColorStop(0, `rgba(255,236,200,${Math.min(0.85, 0.5 * facing * thrust)})`);
+      core.addColorStop(0.45, 'rgba(255,150,80,0.25)');
+      core.addColorStop(1, 'rgba(255,120,60,0)');
+      ctx.fillStyle = core;
+      ctx.fillRect(at.x - radius, at.y - radius, radius * 2, radius * 2);
+    }
+    ctx.restore();
   }
 }

@@ -1196,6 +1196,17 @@
   }
 }
 
+/* Chase view: the aim ring is drawn on the canvas, and the AI's line moves
+   up under the hint so it never sits over the pilot's fighter. */
+#combat.chase .scope {
+  cursor: none;
+}
+
+#combat.chase .line {
+  top: 84px;
+  bottom: auto;
+}
+
 /* ===== Vesper Station blackout: the drone camera feed (ui/vesperOverlay.ts) ===== */
 #vesper {
   --bg: #090d10;

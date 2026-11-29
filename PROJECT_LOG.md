@@ -1666,3 +1666,39 @@ screen now warns when the browser is drawing in software.
 - Checked in the preview by feeding the title screen the WARP name: the
   box shows, and with the real Intel chip it does not. Not seen with a
   real software renderer, since this machine now has acceleration on.
+
+## 2026-11-29 - Chase view prototype (branch experiment/chase-view)
+
+**Why:** the author showed a third-person jet-combat screenshot (the camera
+just behind and above the fighter, speed and range boxes either side of the
+aim, a radar in the corner) and asked whether the fight could have that
+view. Explored first, then the author said to prototype it.
+
+- A third view of the same fight; the rules are untouched. C now steps
+  tactical, cockpit, chase. In the chase view A/D drift only while held,
+  as in the cockpit.
+- `combat/chaseCamera.ts`: where the eye sits (82 behind, 21 above,
+  trailing the drift and falling back on a boost) and the aim. The mouse
+  gives a bearing from the camera, but the guns are on the ship, so the
+  guns aim at the point under the pointer 520 ahead of the ship (a
+  convergence range). Tested that the aim ring lands back under the pointer.
+- `combat/chaseRenderer.ts` extends `CockpitRenderer`, which gained
+  protected hooks (camera placement, world tilt, foreground, own ship, aim
+  ring, view width). The cockpit's look is unchanged. If a fourth 3D view
+  ever comes, pull the shared world drawing out into its own class.
+- The pilot's fighter reuses the raider mesh in a new teal livery
+  (`raiderModel.ts`: `Livery`, `drawFighterModel`); a hot glow over the
+  nozzles so up close they read as engines. It rolls into the drift; the
+  horizon stays level so the aim ring is always exactly right.
+- 90 degree view (the cockpit's is 120), radar lower left, SPEED and RANGE
+  boxes beside the boresight, the AI's line moved to the top.
+- Not a copy of the screenshot's game: the project's own projector
+  colours and space backdrop, no clouds (the fight is in space).
+- Cost: in the preview pane (Intel P630), timed with a forced canvas flush
+  and alternated four times in one page, the chase view drew in about
+  21 ms against the cockpit's 52-92 ms, because it skips the cabin
+  artwork. Absolute numbers from that method are pessimistic; the
+  comparison is the point. Still to check with F2 in the author's browser.
+- Tests: 805 pass (new: chase camera maths, readouts, view cycling, the
+  player fighter's exhaust, a running fight in the chase view). Lint and
+  build pass. Not merged; waiting on the author's playtest.

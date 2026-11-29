@@ -90,15 +90,36 @@ describe('CombatOverlay', () => {
     );
   });
 
-  it('C switches between the tactical hologram and the cockpit, and back', () => {
+  it('C steps tactical → cockpit → chase → tactical, and the hint names the next view', () => {
+    const root = () => document.getElementById('combat');
     expect(overlay.view).toBe('tactical');
     expect(text()).toContain('C cockpit');
     press('KeyC');
     expect(overlay.view).toBe('cockpit');
-    expect(document.getElementById('combat')?.classList.contains('cockpit')).toBe(true);
+    expect(root()?.classList.contains('cockpit')).toBe(true);
+    expect(text()).toContain('C chase view');
+    press('KeyC');
+    expect(overlay.view).toBe('chase');
+    expect(root()?.classList.contains('chase')).toBe(true);
+    expect(root()?.classList.contains('cockpit')).toBe(false);
     expect(text()).toContain('C tactical');
     press('KeyC');
     expect(overlay.view).toBe('tactical');
+    expect(root()?.classList.contains('chase')).toBe(false);
+  });
+
+  it('the chase view draws a running fight (explosions, shots, lock) without error', () => {
+    press('KeyC');
+    press('KeyC');
+    key('keydown', 'Space');
+    key('keydown', 'ShiftLeft');
+    for (let i = 0; i < 120; i++) {
+      overlay.update(DT);
+      overlay.render(1000 + i * 16.7);
+    }
+    key('keyup', 'Space');
+    key('keyup', 'ShiftLeft');
+    expect(overlay.snapshot?.time).toBeGreaterThan(1.9);
   });
 
   it('the cockpit view draws a running fight (explosions, shots, lock) without error', () => {
@@ -146,6 +167,23 @@ describe('CombatOverlay', () => {
     steps(1.5);
     expect(overlay.snapshot?.player.strafe).toBe(0);
     expect(overlay.snapshot?.player.vel.x).toBeCloseTo(0);
+  });
+
+  it('in the chase view, right of the middle aims the guns right, and A/D drift only while held', () => {
+    press('KeyC');
+    press('KeyC');
+    overlay.render(1000); // the chase camera learns its frame size and position
+    moveMouse(window.innerWidth * 0.8, 100);
+    steps(0.5);
+    const aim = overlay.snapshot?.player.aim ?? FORWARD;
+    expect(aim).toBeGreaterThan(FORWARD);
+    expect(aim).toBeLessThan(FORWARD + Math.PI / 2);
+    key('keydown', 'KeyD');
+    steps(1);
+    expect(overlay.snapshot?.player.vel.x).toBeGreaterThan(0);
+    key('keyup', 'KeyD');
+    steps(1.5);
+    expect(overlay.snapshot?.player.strafe).toBe(0);
   });
 
   it('in the tactical view A and D stay taps: a held key is still one notch, and it stays set', () => {

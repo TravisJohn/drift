@@ -290,11 +290,14 @@ Added 2026-11-18 (experiment branches, not yet on main):
   hologram, particles), `combatSounds.ts` (synthesized),
   `content/combatLines.ts` (the AI's lines). `ui/combatOverlay.ts` owns
   the screen, keys and mouse; the game steps it in `update` and draws it
-  in `render`, and skips the 3D view while it is open. Two views share
+  in `render`, and skips the 3D view while it is open. Three views share
   one fight behind `combatView.ts` (`CombatView`): `combatRenderer.ts`
-  (tactical, top-down) and `cockpitRenderer.ts` (first person, ported
+  (tactical, top-down), `cockpitRenderer.ts` (first person, ported
   from STARFALL), with `cockpitCamera.ts` for its projection and
-  screen-to-aim maths; C switches. `holoMap.ts` draws the small 2D map
+  screen-to-aim maths, and `chaseRenderer.ts` (third person, from just
+  behind the pilot's fighter; experiment/chase-view), which extends the
+  cockpit renderer through its protected hooks and places the eye with
+  `chaseCamera.ts`. C steps tactical, cockpit, chase. `holoMap.ts` draws the small 2D map
   of everything around the ship, used as the tactical corner radar and
   the cockpit's console hologram. Space is endless: no arena edge, rocks
   recycle around the ship. Player mode
