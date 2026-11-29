@@ -1701,4 +1701,8 @@ view. Explored first, then the author said to prototype it.
   comparison is the point. Still to check with F2 in the author's browser.
 - Tests: 805 pass (new: chase camera maths, readouts, view cycling, the
   player fighter's exhaust, a running fight in the chase view). Lint and
-  build pass. Not merged; waiting on the author's playtest.
+  build pass.
+- Merged to main on the author's word (2026-11-29, tag
+  checkpoint-2026-11-29-c) before their own playtest, to clear the way
+  for the next feature. Feel (roll, camera lag, ship size, 90 degree
+  view) and F2 frame rate in the author's browser are still unjudged.
