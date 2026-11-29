@@ -128,15 +128,33 @@ interface Particle {
 type Drawable =
   | { readonly kind: 'rock'; readonly z: number; readonly rock: Readonly<Rock> }
   | { readonly kind: 'debris'; readonly z: number; readonly debris: Debris; readonly at: Vec2 }
-  | { readonly kind: 'raider'; readonly z: number; readonly raider: Readonly<Raider> };
+  | { readonly kind: 'raider'; readonly z: number; readonly raider: Readonly<Raider> }
+  | { readonly kind: 'ownShip'; readonly z: number };
 
+/** Where the aim ring goes on screen, and whether the guns point inside the view. */
+export interface AimRingSpot {
+  readonly x: number;
+  readonly y: number;
+  readonly inView: boolean;
+}
+
+/**
+ * The chase view (chaseRenderer.ts) extends this class: it shares the whole
+ * outside world and the targeting marks, and overrides the protected hooks
+ * that differ (where the eye sits, how wide it sees, the aim, and what is
+ * drawn in front: the cabin here, the pilot's own fighter there).
+ */
 export class CockpitRenderer implements CombatView {
-  private width = 1;
-  private height = 1;
-  private frame: ScreenFrame = { cx: 0, cy: 0, focal: 1 };
-  private cam: CockpitCamera = { pos: vec2(), heading: 0, eye: EYE };
-  private bank = 0;
-  private time = 0;
+  protected width = 1;
+  protected height = 1;
+  protected frame: ScreenFrame = { cx: 0, cy: 0, focal: 1 };
+  protected cam: CockpitCamera = { pos: vec2(), heading: 0, eye: EYE };
+  protected bank = 0;
+  protected time = 0;
+  /** Half the view's width as an angle. */
+  protected readonly halfAngle: number = VIEW_HALF_ANGLE;
+  /** The horizon's height on screen, as a fraction from the top. */
+  protected readonly horizon: number = 0.46;
   private flash = 0;
   private particles: Particle[] = [];
   private readonly stars: Star[];
@@ -149,8 +167,8 @@ export class CockpitRenderer implements CombatView {
   private readonly rockContours = new WeakMap<readonly number[], (readonly [number, number])[]>();
 
   constructor(
-    private readonly ctx: CanvasRenderingContext2D,
-    private readonly s: CombatSettings = gameConfig.combat,
+    protected readonly ctx: CanvasRenderingContext2D,
+    protected readonly s: CombatSettings = gameConfig.combat,
   ) {
     // Fixed seed: the same sky every fight.
     const random = mulberry32(2611);
@@ -179,9 +197,9 @@ export class CockpitRenderer implements CombatView {
     this.height = Math.max(1, height);
     this.frame = {
       cx: this.width / 2,
-      cy: this.height * 0.46,
-      // Wide: the screen's half-width spans VIEW_HALF_ANGLE.
-      focal: this.width / 2 / Math.tan(VIEW_HALF_ANGLE),
+      cy: this.height * this.horizon,
+      // The screen's half-width spans the view's half-angle.
+      focal: this.width / 2 / Math.tan(this.halfAngle),
     };
     this.ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
@@ -206,11 +224,11 @@ export class CockpitRenderer implements CombatView {
     this.time += dt;
     this.flash = Math.max(0, this.flash - dt);
     const p = view.player;
-    this.cam = { pos: p.pos, heading: FORWARD, eye: EYE };
     // Bank with the sideways drift: −1 hard left .. 1 hard right.
     const ship = this.s.ship;
     const drift = clamp(p.vel.x / (ship.strafeNotches * ship.strafeStep), -1, 1);
     this.bank += (drift * MAX_BANK - this.bank) * approach(4, dt);
+    this.placeCamera(view, drift, dt);
     this.updateParticles(dt);
 
     const c = this.ctx;
@@ -221,7 +239,7 @@ export class CockpitRenderer implements CombatView {
       c.translate((Math.random() * 2 - 1) * k, (Math.random() * 2 - 1) * k);
     }
     c.translate(this.frame.cx, this.frame.cy);
-    c.rotate(-this.bank);
+    c.rotate(-this.worldTilt());
     c.translate(-this.frame.cx, -this.frame.cy);
     this.drawSky(p.boosting);
     this.drawBodies(view);
@@ -232,20 +250,7 @@ export class CockpitRenderer implements CombatView {
     c.restore();
 
     this.drawReticle(view);
-    // Composite the detailed metalwork as one layer, including its projector lighting.
-    this.interior ??= paintCockpitInterior(
-      this.width,
-      this.height,
-      this.pixelRatio,
-      consoleMapFrame(this.width, this.height),
-    );
-    // Allow the original five-pixel seat sway at full drift. Overscan the sides
-    // so the moving foreground still covers the viewport edges.
-    c.save();
-    c.translate(drift * 5, 0);
-    c.drawImage(this.interior, -5, 0, this.width + 10, this.height);
-    this.drawMap(view);
-    c.restore();
+    this.drawForeground(view, drift);
     if (this.flash > 0) {
       const a = this.flash / HIT_FLASH;
       c.fillStyle = `rgba(255, 90, 60, ${(a * 0.3).toFixed(3)})`;
@@ -266,6 +271,56 @@ export class CockpitRenderer implements CombatView {
     vignette.addColorStop(1, 'rgba(0, 0, 0, 0.53)');
     c.fillStyle = vignette;
     c.fillRect(0, 0, this.width, this.height);
+  }
+
+  // --- Hooks the chase view overrides ---
+
+  /** Put the eye in the pilot's seat. */
+  protected placeCamera(view: CombatSnapshot, _drift: number, _dt: number): void {
+    this.cam = { pos: view.player.pos, heading: FORWARD, eye: EYE };
+  }
+
+  /** How far the outside world rolls on screen (radians). */
+  protected worldTilt(): number {
+    return this.bank;
+  }
+
+  /** The cabin's metalwork and the console map, drawn over the world. */
+  protected drawForeground(view: CombatSnapshot, drift: number): void {
+    const c = this.ctx;
+    // Composite the detailed metalwork as one layer, including its projector lighting.
+    this.interior ??= paintCockpitInterior(
+      this.width,
+      this.height,
+      this.pixelRatio,
+      consoleMapFrame(this.width, this.height),
+    );
+    // Allow the original five-pixel seat sway at full drift. Overscan the sides
+    // so the moving foreground still covers the viewport edges.
+    c.save();
+    c.translate(drift * 5, 0);
+    c.drawImage(this.interior, -5, 0, this.width + 10, this.height);
+    this.drawMap(view);
+    c.restore();
+  }
+
+  /** How far ahead of the eye the pilot's own ship is, or null when it isn't in view. */
+  protected ownShipDepth(): number | null {
+    return null;
+  }
+
+  /** The pilot's own ship, for views that show it (none from the seat). */
+  protected drawOwnShip(_view: CombatSnapshot): void {}
+
+  /** The aim ring sits on the horizon at the guns' bearing. */
+  protected aimRingAt(view: CombatSnapshot): AimRingSpot {
+    const off = angleBetween(FORWARD, view.player.aim);
+    const edge = this.halfAngle * 0.97;
+    return {
+      x: bearingToScreenX(clamp(off, -edge, edge), this.frame),
+      y: this.frame.cy,
+      inView: Math.abs(off) <= edge,
+    };
   }
 
   // --- The sky: nebula, stars, planet, sun ---
@@ -371,6 +426,8 @@ export class CockpitRenderer implements CombatView {
       const z = toCamera(this.cam, raider.pos).z;
       if (z > -raider.radius) list.push({ kind: 'raider', z, raider });
     }
+    const own = this.ownShipDepth();
+    if (own !== null) list.push({ kind: 'ownShip', z: own });
     list.sort((a, b) => b.z - a.z);
     for (const item of list) {
       if (item.kind === 'rock')
@@ -391,7 +448,8 @@ export class CockpitRenderer implements CombatView {
           this.time * item.debris.spin,
           0.55,
         );
-      } else this.drawRaider(item.raider, view.time);
+      } else if (item.kind === 'ownShip') this.drawOwnShip(view);
+      else this.drawRaider(item.raider, view.time);
     }
   }
 
@@ -762,11 +820,7 @@ export class CockpitRenderer implements CombatView {
   private drawAimRing(view: CombatSnapshot): void {
     const c = this.ctx;
     const p = view.player;
-    const off = angleBetween(FORWARD, p.aim);
-    const edge = VIEW_HALF_ANGLE * 0.97;
-    const inView = Math.abs(off) <= edge;
-    const x = bearingToScreenX(clamp(off, -edge, edge), this.frame);
-    const y = this.frame.cy;
+    const { x, y, inView } = this.aimRingAt(view);
     const locked = view.lock.progress >= 1;
     const r = 27;
     c.globalAlpha = inView ? 1 : 0.4;
@@ -820,11 +874,13 @@ export class CockpitRenderer implements CombatView {
     c.restore();
   }
 
-  /** The holographic map, projected large over the centre console. */
-  private drawMap(view: CombatSnapshot): void {
-    const at = consoleMapFrame(this.width, this.height);
+  /** The holographic map: by default projected large over the centre console. */
+  protected drawMap(
+    view: CombatSnapshot,
+    at: { cx: number; cy: number; radius: number } = consoleMapFrame(this.width, this.height),
+  ): void {
     drawHoloMap(this.ctx, view, { ...at, range: this.s.fieldRadius }, this.time, {
-      viewCone: VIEW_HALF_ANGLE,
+      viewCone: this.halfAngle,
       scale: Math.max(1, at.radius / 80),
       markAttacks: true,
     });
@@ -832,7 +888,7 @@ export class CockpitRenderer implements CombatView {
 
   // --- Drawing helpers ---
 
-  private path(
+  protected path(
     points: readonly (readonly [number, number])[],
     fill: string | CanvasGradient | null,
     stroke?: string,
@@ -853,7 +909,7 @@ export class CockpitRenderer implements CombatView {
     }
   }
 
-  private line(x1: number, y1: number, x2: number, y2: number, color: string, width = 1): void {
+  protected line(x1: number, y1: number, x2: number, y2: number, color: string, width = 1): void {
     const c = this.ctx;
     c.beginPath();
     c.moveTo(x1, y1);
@@ -863,7 +919,7 @@ export class CockpitRenderer implements CombatView {
     c.stroke();
   }
 
-  private glow(x: number, y: number, r: number, color: string): void {
+  protected glow(x: number, y: number, r: number, color: string): void {
     if (!Number.isFinite(r) || r <= 0) return;
     const c = this.ctx;
     const g = c.createRadialGradient(x, y, 0, x, y, r);
@@ -873,7 +929,7 @@ export class CockpitRenderer implements CombatView {
     c.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  private onScreen(at: { x: number; y: number }, pad: number): boolean {
+  protected onScreen(at: { x: number; y: number }, pad: number): boolean {
     return at.x > -pad && at.x < this.width + pad && at.y > -pad && at.y < this.height + pad;
   }
 }

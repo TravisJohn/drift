@@ -6,14 +6,15 @@
  * nothing leaks into the drone. The game drives it: `update(dt)` once per
  * fixed step (the rules) and `render(now)` once per frame (the drawing).
  *
- * Two views of the same fight, switched with C at any time: the tactical
- * hologram (top-down) and the cockpit (first person, always looking
- * forward). The choice is kept between fights. In both the mouse aims the
+ * Three views of the same fight, stepped through with C at any time: the
+ * tactical hologram (top-down), the cockpit (first person, always looking
+ * forward) and the chase view (from just behind the pilot's fighter). The
+ * choice is kept between fights. In all of them the mouse aims the
  * swivelling guns; the hull never turns.
  *
  * Controls in both: W / ↑ and S / ↓ step the forward speed (taps; each
  * setting stays until changed). In tactical, A / ← and D / → step the
- * sideways drift the same way; in the cockpit they drift only while held,
+ * sideways drift the same way; in the cockpit and chase views they drift only while held,
  * and the ship glides back to straight on release. Left click or Space fires; right click or R launches a
  * missile once locked; Shift boosts while held (hard toward the drift if
  * one is set, else forward; the boost bar runs down); Esc or P pauses (Q there
@@ -21,9 +22,16 @@
  * focus only lets go of held keys.
  */
 import { gameConfig } from '../config/gameConfig';
+import { ChaseRenderer } from '../combat/chaseRenderer';
 import { CockpitRenderer } from '../combat/cockpitRenderer';
 import { CombatRenderer } from '../combat/combatRenderer';
-import type { CombatView, CombatViewId, PilotState } from '../combat/combatView';
+import {
+  type CombatView,
+  type CombatViewId,
+  type PilotState,
+  isFlightView,
+  nextView,
+} from '../combat/combatView';
 import { CombatSim } from '../combat/combatSim';
 import {
   type CombatEvent,
@@ -65,7 +73,7 @@ const MAX_PIXEL_RATIO = 1.5;
 
 /**
  * Tap keys: each press steps a setting (throttle or drift) by one notch.
- * In the cockpit the drift keys are read as held instead (see heldDrift).
+ * In the flight views the drift keys are read as held instead (see heldDrift).
  */
 const NOTCH_KEYS: Record<string, { readonly throttle: number; readonly strafe: number }> = {
   KeyW: { throttle: 1, strafe: 0 },
@@ -86,6 +94,8 @@ const HINTS: Record<CombatViewId, string> = {
   tactical:
     'Mouse aims guns · W/S speed · A/D drift · Click/Space fire · R/right-click missile · Shift boost (toward drift) · C cockpit · Esc pause',
   cockpit:
+    'Mouse aims guns · W/S speed · Hold A/D drift · Click/Space fire · R/right-click missile · Shift boost (toward drift) · C chase view · Esc pause',
+  chase:
     'Mouse aims guns · W/S speed · Hold A/D drift · Click/Space fire · R/right-click missile · Shift boost (toward drift) · C tactical · Esc pause',
 };
 
@@ -117,6 +127,7 @@ export class CombatOverlay {
   private canvas: HTMLCanvasElement | null = null;
   private tacticalView: CombatRenderer | null = null;
   private cockpitView: CockpitRenderer | null = null;
+  private chaseView: ChaseRenderer | null = null;
   /** Which view is showing; kept between fights. */
   private viewId: CombatViewId = 'tactical';
   private hint: HTMLDivElement | null = null;
@@ -181,6 +192,7 @@ export class CombatOverlay {
     }
     this.tacticalView = new CombatRenderer(context);
     this.cockpitView = new CockpitRenderer(context);
+    this.chaseView = new ChaseRenderer(context);
     this.readouts = this.buildReadouts();
     this.hint = el('div', 'hint');
     this.root.append(
@@ -222,6 +234,7 @@ export class CombatOverlay {
     this.canvas = null;
     this.tacticalView = null;
     this.cockpitView = null;
+    this.chaseView = null;
     this.hint = null;
     this.sim = null;
     this.callbacks = null;
@@ -263,17 +276,20 @@ export class CombatOverlay {
     view.draw(this.sim.snapshot, this.paused ? 0 : dt, this.pilot());
   }
 
-  /** Switch between the tactical hologram and the cockpit. */
+  /** Switch to another view of the fight. */
   private showView(id: CombatViewId): void {
     this.viewId = id;
     this.root?.classList.toggle('cockpit', id === 'cockpit');
+    this.root?.classList.toggle('chase', id === 'chase');
     if (this.hint) this.hint.textContent = HINTS[id];
     // Effects already in flight belong to the old view.
     this.pendingEvents = [];
   }
 
   private activeView(): CombatView | null {
-    return this.viewId === 'cockpit' ? this.cockpitView : this.tacticalView;
+    if (this.viewId === 'cockpit') return this.cockpitView;
+    if (this.viewId === 'chase') return this.chaseView;
+    return this.tacticalView;
   }
 
   /** What the pilot's hands are doing, for the views to show. */
@@ -319,7 +335,7 @@ export class CombatOverlay {
     return {
       throttle: this.throttleSteps,
       strafe: this.strafeSteps,
-      strafeHold: this.viewId === 'cockpit' ? this.heldDrift() : null,
+      strafeHold: isFlightView(this.viewId) ? this.heldDrift() : null,
       aimAngle: this.aimAngle(),
       fire: this.mouseFire || this.keys.has('Space'),
       boost: BOOST.some((code) => this.keys.has(code)),
@@ -493,7 +509,7 @@ export class CombatOverlay {
       return;
     }
     if (event.code === 'KeyC') {
-      this.showView(this.viewId === 'cockpit' ? 'tactical' : 'cockpit');
+      this.showView(nextView(this.viewId));
       return;
     }
     if (event.code === 'KeyR') this.missileQueued = true;
@@ -547,13 +563,14 @@ export class CombatOverlay {
   };
 
   private readonly onResize = (): void => {
-    if (!this.canvas || !this.tacticalView || !this.cockpitView) return;
+    if (!this.canvas) return;
     const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.canvas.width = Math.round(width * ratio);
     this.canvas.height = Math.round(height * ratio);
-    this.tacticalView.resize(width, height, ratio);
-    this.cockpitView.resize(width, height, ratio);
+    for (const view of [this.tacticalView, this.cockpitView, this.chaseView]) {
+      view?.resize(width, height, ratio);
+    }
   };
 }
