@@ -2,11 +2,13 @@
  * Content validation for the Hadal climb: a bot plays the real level with
  * the real controller.
  *
- * From every spot it can stand on, the bot tries a fixed set of moves
- * (walk off, jump left / right / straight up and then sideways, each with
- * and without floating) and records where each lands. A breadth-first
- * search over those landings answers: can the surface be reached from the
- * start, is every checkpoint on the way, and is the float really needed?
+ * From every spot it can stand on, the bot tries a fixed set of moves:
+ * jump or walk off, swim 0 to 5 strokes (tapping at the top of each rise
+ * or at a steady quick rhythm), steering left or right from a few
+ * different moments, for a short push or the whole way. It records where
+ * each lands. A breadth-first search over those landings answers: can the
+ * surface be reached, is every checkpoint on the way, and does the climb
+ * really ask for the strokes?
  *
  * The bot is not exhaustive: a pass proves a route exists, a fail means
  * the bot found none (check the layout by hand before loosening a rule).
@@ -14,15 +16,19 @@
 import { describe, expect, it } from 'vitest';
 import { standingSpot } from '../../src/ascent/ascentLevel';
 import { getHadalLevel } from '../../src/ascent/ascentRun';
-import { RobotController } from '../../src/ascent/robotController';
+import { type AscentTuning, RobotController } from '../../src/ascent/robotController';
 import { coveredCells } from '../../src/ascent/tilePhysics';
 import { gameConfig } from '../../src/config/gameConfig';
 
 const level = getHadalLevel();
 const DT = 1 / 60;
-/** Steps before a sideways push starts, after a jump straight up. */
-const DELAYS = [0, 8, 16, 26];
-const MAX_STEPS = 900;
+const MAX_STEPS = 1500;
+/** Step the sideways push starts, and how long it lasts (Infinity: to the end). */
+const DELAYS = [0, 45, 100];
+const PUSHES = [20, Infinity];
+const STROKE_COUNTS = [0, 2, 3, 5];
+/** Steps between taps for the quick rhythm. */
+const QUICK = 14;
 
 interface Spot {
   readonly col: number;
@@ -31,41 +37,51 @@ interface Spot {
 
 type Landing = Spot | 'surface';
 
-const key = (s: Spot): string => `${s.col},${s.row}`;
-
-/** Every way the bot tries to leave one standing spot. */
-function tryMoves(from: Spot, canFloat: boolean): Landing[] {
-  const results: (Landing | null)[] = [];
-  for (const dir of [-1, 1]) {
-    for (const delay of DELAYS) {
-      for (const float of canFloat ? [false, true] : [false]) {
-        results.push(simulate(from, dir, delay, true, float));
-      }
-    }
-    for (const float of canFloat ? [false, true] : [false]) {
-      results.push(simulate(from, dir, 0, false, float));
-    }
-  }
-  return results.filter((r): r is Landing => r !== null);
+interface Move {
+  readonly jump: boolean;
+  readonly dir: number;
+  readonly delay: number;
+  readonly push: number;
+  readonly strokes: number;
+  readonly rhythm: 'apex' | 'quick';
 }
 
-function simulate(
-  from: Spot,
-  dir: number,
-  delay: number,
-  jump: boolean,
-  float: boolean,
-): Landing | null {
-  const robot = new RobotController(level, from.col + 0.5, from.row);
-  if (!float) robot.battery = 0;
+const key = (s: Spot): string => `${s.col},${s.row}`;
+
+function moves(): Move[] {
+  const list: Move[] = [];
+  for (const strokes of STROKE_COUNTS) {
+    for (const rhythm of ['apex', 'quick'] as const) {
+      list.push({ jump: true, dir: 0, delay: 0, push: 0, strokes, rhythm });
+      for (const dir of [-1, 1]) {
+        list.push({ jump: false, dir, delay: 0, push: Infinity, strokes, rhythm });
+        for (const delay of DELAYS) {
+          for (const push of PUSHES) list.push({ jump: true, dir, delay, push, strokes, rhythm });
+        }
+      }
+    }
+  }
+  return list;
+}
+
+const MOVES = moves();
+
+function simulate(from: Spot, move: Move, cfg: AscentTuning): Landing | null {
+  const robot = new RobotController(level, from.col + 0.5, from.row, cfg);
+  let used = 0;
+  let lastTap = -1000;
   let airborne = false;
   for (let step = 0; step < MAX_STEPS; step += 1) {
-    const move = step >= delay ? dir : 0;
-    // Hold jump for the whole flight when floating; otherwise only the first step.
-    const held = jump && (float || step < 30);
-    // A plain jump cannot float: hold to the peak, then let go.
-    const input = { move, jump: float ? held : held && robot.vy >= 0 };
-    robot.step(DT, input);
+    const steering = step >= move.delay && step < move.delay + move.push;
+    let tap = false;
+    if (step === 0) {
+      tap = move.jump;
+    } else if (airborne && used < move.strokes && robot.strokes > 0) {
+      tap = move.rhythm === 'apex' ? robot.vy <= 0 && step - lastTap > 2 : step - lastTap >= QUICK;
+      if (tap) used += 1;
+    }
+    if (tap) lastTap = step;
+    robot.step(DT, { move: steering ? move.dir : 0, jump: tap });
     if (coveredCells(robot.body).some(({ col, row }) => level.isExit(col, row))) return 'surface';
     if (!robot.grounded) airborne = true;
     if (airborne && robot.grounded) {
@@ -75,15 +91,17 @@ function simulate(
   return null;
 }
 
-function explore(canFloat: boolean): { reached: Set<string>; surfaced: boolean } {
+function explore(cfg: AscentTuning): { reached: Set<string>; surfaced: boolean } {
   const start = standingSpot(level, level.start);
   const first: Spot = { col: Math.floor(start.x), row: start.y };
   const reached = new Set([key(first)]);
   const queue: Spot[] = [first];
   let surfaced = false;
-  while (queue.length > 0) {
+  while (queue.length > 0 && !surfaced) {
     const spot = queue.shift() as Spot;
-    for (const landing of tryMoves(spot, canFloat)) {
+    for (const move of MOVES) {
+      const landing = simulate(spot, move, cfg);
+      if (landing === null) continue;
       if (landing === 'surface') {
         surfaced = true;
         continue;
@@ -97,6 +115,10 @@ function explore(canFloat: boolean): { reached: Set<string>; surfaced: boolean }
   return { reached, surfaced };
 }
 
+function withStrokes(strokes: number): AscentTuning {
+  return { ...gameConfig.ascent, swim: { ...gameConfig.ascent.swim, strokes } };
+}
+
 describe('Hadal climb (content/hadalLevel.ts)', () => {
   it('has a standable start and checkpoints, and checkpoints climb upward', () => {
     for (const point of level.checkpoints) expect(() => standingSpot(level, point)).not.toThrow();
@@ -104,25 +126,18 @@ describe('Hadal climb (content/hadalLevel.ts)', () => {
     expect([...rows].sort((a, b) => a - b)).toEqual(rows);
   });
 
-  it('can be climbed from the sea floor to the surface, passing every checkpoint', () => {
-    const { reached, surfaced } = explore(true);
+  it('can be swum from the sea floor to the surface, passing every checkpoint', () => {
+    const { reached, surfaced } = explore(gameConfig.ascent);
     expect(surfaced).toBe(true);
     for (const point of level.checkpoints) {
       expect(reached.has(key(point)), `checkpoint ${point.index} not reached`).toBe(true);
     }
-  }, 60_000);
+  }, 120_000);
 
-  it('cannot be finished without floating: the wide gaps need it', () => {
-    const { surfaced, reached } = explore(false);
+  it('cannot be finished on two strokes a charge: the platforms must be found', () => {
+    const { surfaced, reached } = explore(withStrokes(2));
     expect(surfaced).toBe(false);
-    // Plain jumping still gets the robot up the first sections.
-    const [, first] = level.checkpoints;
-    if (!first) throw new Error('the climb has no checkpoint 1');
-    expect(reached.has(key(first))).toBe(true);
-  }, 60_000);
-
-  it('keeps every jump the level asks for within the tuned jump height', () => {
-    const { jumpSpeed, gravity } = gameConfig.ascent;
-    expect((jumpSpeed * jumpSpeed) / (2 * gravity)).toBeGreaterThan(3.15);
-  });
+    // Short charges still get the robot off the sea floor, onto the first block.
+    expect([...reached].some((spot) => spot.endsWith(',7'))).toBe(true);
+  }, 120_000);
 });

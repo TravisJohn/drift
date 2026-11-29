@@ -180,9 +180,12 @@ the art, characters and HUD here are our own.
   lost survey probe; the robot must climb back to the surface pickup. The
   player steers it through its camera feed. It is a separate diving unit,
   not DRIFT's hover drone.
-- **Play:** A/D move, Space jumps, holding Space while falling floats (slows
-  the fall, allows sideways drift) and drains a battery that recharges while
-  standing on a ledge. Falling only costs height; there is no death.
+- **Play (revised 2026-11-30 on the author's playtest):** A/D move. Space
+  jumps off a platform (free). In open water each tap of Space is a swim
+  stroke upward; letting go, the robot sinks slowly, as underwater. Strokes
+  are limited (five per charge) and refill only while standing on a
+  platform, so the climb is a search for the next place to land. Holding
+  Space does nothing extra. Falling only costs height; there is no death.
   Checkpoints hold progress. Reaching the surface completes the mission.
   Esc pauses; from the pause, Q returns to the ship.
 - **Look (author's choice: 2.5D blocky):** blocky 3D seen from the side,

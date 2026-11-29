@@ -1752,25 +1752,28 @@
   font: 700 22px var(--mono);
 }
 
-#ascent .battery {
-  height: 10px;
-  border-radius: 5px;
-  background: rgba(143, 176, 187, 0.2);
-  overflow: hidden;
+#ascent .strokes {
+  display: flex;
+  gap: 6px;
 }
 
-#ascent .battery i {
-  display: block;
-  height: 100%;
+#ascent .strokes i {
+  flex: 1;
+  height: 12px;
+  border-radius: 3px;
   background: var(--teal);
+  box-shadow: 0 0 6px rgba(79, 209, 197, 0.5);
+  transition: background 0.12s;
 }
 
-#ascent .battery.active i {
-  box-shadow: 0 0 10px var(--teal);
-}
-
-#ascent .battery.low i {
+#ascent .strokes.low i {
   background: var(--amber);
+  box-shadow: 0 0 6px rgba(242, 180, 90, 0.5);
+}
+
+#ascent .strokes i.spent {
+  background: rgba(143, 176, 187, 0.18);
+  box-shadow: none;
 }
 
 #ascent .marker {

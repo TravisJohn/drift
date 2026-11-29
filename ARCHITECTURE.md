@@ -319,7 +319,7 @@ it, and like `combat/` and `salvage/` nothing else touches its rules.
 | `content/hadalLevel.ts` | The climb as text rows: rock, ledges, start, checkpoints, surface exit |
 | `ascent/ascentLevel.ts` | Rows to a tile grid, plus validation (pure) |
 | `ascent/tilePhysics.ts` | Box-vs-tile collision, one axis at a time; ground and ceiling contact (pure) |
-| `ascent/robotController.ts` | Run, jump (coyote time, jump buffer), float, battery (pure) |
+| `ascent/robotController.ts` | Run, jump (coyote time, jump buffer), swim strokes, slow sink (pure) |
 | `ascent/ascentRun.ts` | `step(dt, input)` returns events: jumped, landed, checkpoint, fell, surfaced (pure) |
 | `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
 | `ascent/robotModel.ts` | The diving robot's blocky geometry and pose (A3) |

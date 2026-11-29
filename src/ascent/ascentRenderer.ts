@@ -18,7 +18,8 @@ export interface AscentFrame {
   readonly robotX: number;
   readonly robotY: number;
   readonly facing: number;
-  readonly floating: boolean;
+  /** Thruster glow after a swim stroke, 0..1. */
+  readonly thrust: number;
   /** Checkpoints up to this index show as reached. */
   readonly checkpoint: number;
   readonly cameraX: number;
@@ -34,6 +35,7 @@ const ROCK_SHALLOW = new THREE.Color(0x7d9aab);
 const LEDGE_DEEP = new THREE.Color(0x8a7a5c);
 const LEDGE_SHALLOW = new THREE.Color(0xc9b48a);
 const MARKER_IDLE = new THREE.Color(0x56626e);
+const THRUST = new THREE.Color(0x2fb7a8);
 const MARKER_REACHED = new THREE.Color(0xf2b45a);
 /** Tile depth along z: rock reads as a solid block, ledges as slabs. */
 const ROCK_DEPTH = 2;
@@ -95,7 +97,7 @@ export class AscentRenderer {
 
     this.robot.position.set(frame.robotX, frame.robotY, 0);
     this.eye.position.x = frame.facing * gameConfig.ascent.halfWidth * 0.55;
-    this.robotMaterial.emissive.setHex(frame.floating ? 0x1f6f66 : 0x000000);
+    this.robotMaterial.emissive.copy(THRUST).multiplyScalar(frame.thrust);
     this.showMarkers(frame.checkpoint);
 
     // The renderer is shared with the ship view: hand its clear colour back.

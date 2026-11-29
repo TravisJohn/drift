@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
 import type { AscentFrame } from '../../src/ascent/ascentRenderer';
 import { standingSpot } from '../../src/ascent/ascentLevel';
-import { AscentOverlay, type AscentCallbacks, formatClimbTime } from '../../src/ui/ascentOverlay';
+import {
+  AscentOverlay,
+  type AscentCallbacks,
+  formatClimbTime,
+  thrustGlow,
+} from '../../src/ui/ascentOverlay';
 
 const DT = 1 / 60;
 
@@ -47,11 +52,12 @@ describe('AscentOverlay', () => {
     return state;
   };
 
-  it('opens the HUD with the start depth, a full battery and marker 0', () => {
+  it('opens the HUD with the start depth, every stroke ready and marker 0', () => {
     const root = document.getElementById('ascent');
     expect(root).not.toBeNull();
     expect(root?.querySelector('.depth')?.textContent).toMatch(/ m$/);
-    expect(root?.querySelector('.battery')?.getAttribute('aria-valuenow')).toBe('100');
+    expect(root?.querySelector('.strokes')?.getAttribute('aria-valuenow')).toBe('5');
+    expect(root?.querySelectorAll('.strokes i.spent')).toHaveLength(0);
     expect(root?.querySelector('.marker')?.textContent).toMatch(/^Marker 0 \/ \d+$/);
   });
 
@@ -70,6 +76,38 @@ describe('AscentOverlay', () => {
     expect(event.defaultPrevented).toBe(true);
     overlay.update(DT);
     expect(run().robot.vy).toBeGreaterThan(0);
+  });
+
+  it('never loses a quick tap: down and up between two steps still swims', () => {
+    const r = run();
+    r.robot.placeAt(10.5, 60);
+    r.robot.grounded = false;
+    overlay.update(DT);
+    press('Space');
+    release('Space'); // both before the next step, as when frames drop
+    overlay.update(DT);
+    expect(r.robot.strokes).toBe(4);
+    expect(r.robot.vy).toBeGreaterThan(0);
+    // The tap is used once, not again on the following steps.
+    for (let i = 0; i < 30; i += 1) overlay.update(DT);
+    expect(r.robot.strokes).toBe(4);
+  });
+
+  it('greys out one pip per swim stroke, and says so when the strokes run out', () => {
+    const r = run();
+    r.robot.placeAt(10.5, 60);
+    r.robot.grounded = false;
+    for (let i = 0; i < 5; i += 1) {
+      press('Space');
+      overlay.update(DT);
+      release('Space');
+      for (let s = 0; s < 20; s += 1) overlay.update(DT);
+      expect(document.querySelectorAll('#ascent .strokes i.spent')).toHaveLength(i + 1);
+    }
+    expect(document.querySelector('#ascent .strokes')?.classList.contains('low')).toBe(true);
+    const notice = document.querySelector<HTMLElement>('#ascent .notice');
+    expect(notice?.hidden).toBe(false);
+    expect(notice?.textContent).toMatch(/Out of strokes/);
   });
 
   it('pauses on Esc: the climb stands still until resumed', () => {
@@ -148,5 +186,15 @@ describe('formatClimbTime', () => {
     expect(formatClimbTime(0)).toBe('0:00');
     expect(formatClimbTime(65.9)).toBe('1:05');
     expect(formatClimbTime(600)).toBe('10:00');
+  });
+});
+
+describe('thrustGlow', () => {
+  it('is full at a stroke, fades out, and stays dark before any stroke', () => {
+    expect(thrustGlow(0)).toBe(1);
+    expect(thrustGlow(0.1)).toBeGreaterThan(0);
+    expect(thrustGlow(0.1)).toBeLessThan(1);
+    expect(thrustGlow(1)).toBe(0);
+    expect(thrustGlow(Infinity)).toBe(0);
   });
 });

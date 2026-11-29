@@ -1,13 +1,16 @@
 /**
- * RobotController - how the diving robot moves: run, jump, float, battery.
- * Pure TypeScript; one call to `step` is one fixed simulation step.
+ * RobotController - how the diving robot moves underwater: run, jump,
+ * swim strokes, sinking. Pure TypeScript; one `step` is one fixed step.
  *
- * - Jump: a press is remembered for a moment (jump buffer), and a jump is
- *   still allowed a moment after walking off a ledge (coyote time).
- *   Letting go while rising cuts the jump short, so taps make small hops.
- * - Float: holding jump while falling slows the fall to a gentle drift,
- *   which carries the robot across wide gaps. It drains the battery;
- *   standing on anything recharges it.
+ * - Jump: pressing Space on a platform jumps (free). A press is remembered
+ *   for a moment (jump buffer), and a jump is still allowed a moment after
+ *   walking off a ledge (coyote time).
+ * - Swim: each tap of Space in open water is one stroke upward. There are
+ *   only a few strokes per charge, and they refill only while standing, so
+ *   the climb is a search for the next platform. Taps very close together
+ *   count once, so a double tap never wastes a stroke.
+ * - Sink: with no stroke, the water's weak pull draws the robot slowly
+ *   down to a low top speed. Holding Space does nothing extra.
  */
 import { gameConfig } from '../config/gameConfig';
 import type { Widen } from '../config/widen';
@@ -17,17 +20,18 @@ import { type Body, moveBody } from './tilePhysics';
 export interface RobotInput {
   /** -1 left .. 1 right. */
   readonly move: number;
-  /** Is the jump key held? Presses and releases are found by comparing steps. */
+  /** Is the Space key held? Taps are found by comparing steps. */
   readonly jump: boolean;
 }
 
 export type RobotEvent =
   | { readonly type: 'jumped' }
+  /** `left`: strokes remaining after this one. */
+  | { readonly type: 'stroke'; readonly left: number }
+  /** The last stroke of the charge was just used. */
+  | { readonly type: 'strokesEmpty' }
   /** `drop`: tiles from the highest point since leaving the ground. */
-  | { readonly type: 'landed'; readonly drop: number }
-  | { readonly type: 'floatStarted' }
-  | { readonly type: 'floatStopped' }
-  | { readonly type: 'batteryEmpty' };
+  | { readonly type: 'landed'; readonly drop: number };
 
 /** The climb's tuning (gameConfig.ascent), loosened so tests can pass their own. */
 export type AscentTuning = Widen<typeof gameConfig.ascent>;
@@ -42,13 +46,16 @@ export class RobotController {
   vx = 0;
   vy = 0;
   grounded = false;
-  floating = false;
-  /** 0..1. */
-  battery = 1;
+  /** Swim strokes left in this charge. */
+  strokes: number;
+  /** Seconds since the last stroke (Infinity before any): drives the thruster glow. */
+  sinceStroke = Infinity;
   /** Which way the robot last moved: 1 right, -1 left. */
   facing: 1 | -1 = 1;
   private coyote = 0;
   private buffer = 0;
+  private cooldown = 0;
+  private refill = 0;
   private jumpWasHeld = false;
   /** Highest feet height since the robot last stood on something. */
   private airPeak: number;
@@ -60,6 +67,7 @@ export class RobotController {
     private readonly cfg: AscentTuning = gameConfig.ascent,
   ) {
     this.body = { x: feetX, y: 0, halfWidth: cfg.halfWidth, halfHeight: cfg.halfHeight };
+    this.strokes = cfg.swim.strokes;
     this.airPeak = feetY;
     this.placeAt(feetX, feetY);
   }
@@ -76,9 +84,9 @@ export class RobotController {
     this.vx = 0;
     this.vy = 0;
     this.grounded = true;
-    this.floating = false;
     this.coyote = 0;
     this.buffer = 0;
+    this.cooldown = 0;
     this.airPeak = feetY;
   }
 
@@ -86,28 +94,22 @@ export class RobotController {
     const cfg = this.cfg;
     const events: RobotEvent[] = [];
     const pressed = input.jump && !this.jumpWasHeld;
-    const released = !input.jump && this.jumpWasHeld;
     this.jumpWasHeld = input.jump;
-    this.buffer = pressed ? cfg.jumpBufferSeconds : Math.max(0, this.buffer - dt);
     this.coyote = this.grounded ? cfg.coyoteSeconds : Math.max(0, this.coyote - dt);
+    this.buffer = Math.max(0, this.buffer - dt);
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    this.sinceStroke += dt;
 
     const move = Math.max(-1, Math.min(1, input.move));
     if (move !== 0) this.facing = move > 0 ? 1 : -1;
     const accel = this.grounded ? cfg.groundAccel : cfg.airAccel;
     this.vx = approach(this.vx, move * cfg.runSpeed, accel * dt);
 
-    if (this.buffer > 0 && this.coyote > 0) {
-      this.vy = cfg.jumpSpeed;
-      this.buffer = 0;
-      this.coyote = 0;
-      this.grounded = false;
-      events.push({ type: 'jumped' });
-    } else if (released && this.vy > 0) {
-      this.vy *= cfg.jumpCut;
-    }
+    if (pressed) this.onPress(events);
+    if (this.buffer > 0 && this.coyote > 0) this.jump(events);
 
-    this.updateFloat(dt, input.jump, events);
-    if (!this.floating) this.vy = Math.max(this.vy - cfg.gravity * dt, -cfg.maxFallSpeed);
+    // The water's pull: slow to start, and capped at a gentle sink.
+    this.vy = Math.max(this.vy - cfg.gravity * dt, -cfg.sinkSpeed);
 
     const result = moveBody(this.level, this.body, this.vx * dt, this.vy * dt);
     if (result.hitWall) this.vx = 0;
@@ -119,36 +121,61 @@ export class RobotController {
       this.vy = 0;
       if (!wasGrounded) events.push({ type: 'landed', drop: this.airPeak - this.feet });
       this.airPeak = this.feet;
-      this.battery = Math.min(1, this.battery + cfg.float.rechargePerSecond * dt);
-      this.setFloating(false, events);
+      this.refillStrokes(dt);
     } else {
+      this.refill = 0;
       this.airPeak = Math.max(this.airPeak, this.feet);
     }
     return events;
   }
 
-  private updateFloat(dt: number, jumpHeld: boolean, events: RobotEvent[]): void {
-    const { float } = this.cfg;
-    const wants = !this.grounded && jumpHeld && this.vy <= 0 && this.battery > 0;
-    this.setFloating(wants, events);
-    if (!wants) return;
-    // Floating replaces gravity: sink at up to the float speed, and ease a
-    // fast fall down to it rather than stopping dead.
-    if (this.vy > -float.fallSpeed) {
-      this.vy = Math.max(this.vy - this.cfg.gravity * dt, -float.fallSpeed);
-    } else {
-      this.vy += (-float.fallSpeed - this.vy) * Math.min(1, float.grip * dt);
+  /** A tap of Space: jump if standing (or just stepped off), else swim. */
+  private onPress(events: RobotEvent[]): void {
+    if (this.coyote > 0) {
+      this.jump(events);
+      return;
     }
-    this.battery = Math.max(0, this.battery - float.drainPerSecond * dt);
-    if (this.battery === 0) {
-      events.push({ type: 'batteryEmpty' });
-      this.setFloating(false, events);
+    if (this.cooldown > 0) return;
+    if (this.strokes > 0) {
+      this.stroke(events);
+      return;
     }
+    // Out of strokes: remember the press in case a platform is just below.
+    this.buffer = this.cfg.jumpBufferSeconds;
   }
 
-  private setFloating(on: boolean, events: RobotEvent[]): void {
-    if (on === this.floating) return;
-    this.floating = on;
-    events.push({ type: on ? 'floatStarted' : 'floatStopped' });
+  private jump(events: RobotEvent[]): void {
+    this.vy = this.cfg.jumpSpeed;
+    this.buffer = 0;
+    this.coyote = 0;
+    // A tap right after the jump should not be spent as a stroke.
+    this.cooldown = this.cfg.swim.strokeCooldown;
+    this.grounded = false;
+    events.push({ type: 'jumped' });
+  }
+
+  private stroke(events: RobotEvent[]): void {
+    const { strokeSpeed, maxRiseSpeed, strokeCooldown } = this.cfg.swim;
+    // A stroke lifts from where the robot is: it cancels a sink outright and
+    // adds to a rise, up to the fastest a swimmer can go.
+    this.vy = Math.min(maxRiseSpeed, Math.max(this.vy, 0) + strokeSpeed);
+    this.strokes -= 1;
+    this.cooldown = strokeCooldown;
+    this.sinceStroke = 0;
+    events.push({ type: 'stroke', left: this.strokes });
+    if (this.strokes === 0) events.push({ type: 'strokesEmpty' });
+  }
+
+  private refillStrokes(dt: number): void {
+    const { strokes, refillSeconds } = this.cfg.swim;
+    if (this.strokes >= strokes) {
+      this.refill = 0;
+      return;
+    }
+    this.refill += dt;
+    while (this.refill >= refillSeconds && this.strokes < strokes) {
+      this.refill -= refillSeconds;
+      this.strokes += 1;
+    }
   }
 }

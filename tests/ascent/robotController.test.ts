@@ -10,11 +10,12 @@ import { gameConfig } from '../../src/config/gameConfig';
 const cfg = gameConfig.ascent;
 const DT = 1 / 60;
 const IDLE: RobotInput = { move: 0, jump: false };
+const SPACE: RobotInput = { move: 0, jump: true };
 
-// A wide flat floor (row 0) with open water above it.
+// A wide flat floor (row 0) with deep open water above it.
 const flat = parseAscentLevel([
   '..........E.........',
-  ...Array.from({ length: 14 }, () => '....................'),
+  ...Array.from({ length: 30 }, () => '....................'),
   '..........S.........',
   '####################',
 ]);
@@ -30,11 +31,23 @@ function hold(robot: RobotController, input: RobotInput, steps: number): RobotEv
   return events;
 }
 
-/** Jump and keep holding until the robot lands again; returns the peak feet height. */
-function fullJump(robot: RobotController, input: RobotInput = { move: 0, jump: true }): number {
+/** One tap of Space: pressed for a step, then released for a step. */
+function tap(robot: RobotController, move = 0): RobotEvent[] {
+  return [...robot.step(DT, { move, jump: true }), ...robot.step(DT, { move, jump: false })];
+}
+
+/** Put the robot in open water, still, with no ground under it this step. */
+function inWater(feet: number): RobotController {
+  const robot = standing();
+  robot.placeAt(10.5, feet);
+  robot.grounded = false;
+  return robot;
+}
+
+/** Highest feet height until the robot lands (or a time limit). */
+function peakUntilLanded(robot: RobotController, input: RobotInput = IDLE): number {
   let peak = robot.feet;
-  robot.step(DT, input);
-  for (let i = 0; i < 600 && !robot.grounded; i += 1) {
+  for (let i = 0; i < 1200 && !(robot.grounded && i > 0); i += 1) {
     robot.step(DT, input);
     peak = Math.max(peak, robot.feet);
   }
@@ -61,136 +74,133 @@ describe('RobotController - standing and running', () => {
   });
 });
 
-describe('RobotController - jumping', () => {
-  it('rises a little over three tiles on a held jump, so a 3-row step is reachable', () => {
+describe('RobotController - jumping off a platform', () => {
+  it('jumps about three tiles, and the jump costs no strokes', () => {
     const robot = standing();
-    robot.battery = 0; // no float, a plain jump
-    const rise = fullJump(robot) - 1;
-    expect(rise).toBeGreaterThan(3.1);
-    expect(rise).toBeLessThan(3.6);
+    const events = tap(robot);
+    expect(events.map((e) => e.type)).toContain('jumped');
+    expect(robot.strokes).toBe(cfg.swim.strokes);
+    const rise = peakUntilLanded(robot) - 1;
+    expect(rise).toBeGreaterThan(2.9);
+    expect(rise).toBeLessThan(3.4);
   });
 
-  it('makes a smaller hop when jump is tapped (released while rising)', () => {
-    const tapped = standing();
-    tapped.step(DT, { move: 0, jump: true });
-    let peak = tapped.feet;
-    for (let i = 0; i < 200 && !(tapped.grounded && i > 0); i += 1) {
-      tapped.step(DT, IDLE);
-      peak = Math.max(peak, tapped.feet);
-    }
-    expect(peak - 1).toBeLessThan(1.5);
-  });
-
-  it('cannot jump again in mid-water', () => {
-    const robot = standing();
-    robot.battery = 0;
-    robot.step(DT, { move: 0, jump: true });
-    hold(robot, IDLE, 10);
-    const events = hold(robot, { move: 0, jump: true }, 1);
-    expect(events.some((e) => e.type === 'jumped')).toBe(false);
-  });
-
-  it('remembers a press made just before landing (jump buffer)', () => {
-    const robot = standing();
-    robot.battery = 0;
-    robot.placeAt(10.5, 1.15); // a few frames above the floor
-    robot.grounded = false;
-    robot.step(DT, { move: 0, jump: true });
-    const events = hold(robot, { move: 0, jump: true }, 10);
+  it('remembers a press made just before landing when out of strokes (jump buffer)', () => {
+    const robot = inWater(1.05);
+    robot.strokes = 0;
+    robot.vy = -cfg.sinkSpeed;
+    const events = [...tap(robot), ...hold(robot, IDLE, 10)];
     expect(events.map((e) => e.type)).toContain('jumped');
   });
 
-  it('still jumps a moment after walking off a ledge (coyote time), but not long after', () => {
+  it('still jumps a moment after walking off a ledge (coyote time)', () => {
     const ledge = parseAscentLevel(['E.......', '........', '........', '.S......', '###.....']);
-    const late = new RobotController(ledge, 2.6, 1);
-    late.battery = 0;
-    hold(late, { move: 1, jump: false }, 30); // well past the edge at x = 3
-    expect(hold(late, { move: 1, jump: true }, 1).some((e) => e.type === 'jumped')).toBe(false);
-
     const quick = new RobotController(ledge, 2.6, 1);
-    quick.battery = 0;
     let steps = 0;
     while (quick.grounded && steps < 60) {
       quick.step(DT, { move: 1, jump: false });
       steps += 1;
     }
     expect(quick.grounded).toBe(false);
-    expect(hold(quick, { move: 1, jump: true }, 1).some((e) => e.type === 'jumped')).toBe(true);
-  });
-
-  it('reports the drop from the peak when it lands', () => {
-    const robot = standing();
-    robot.battery = 0;
-    robot.step(DT, { move: 0, jump: true });
-    const events = hold(robot, { move: 0, jump: true }, 200);
-    const landed = events.find((e) => e.type === 'landed');
-    expect(landed).toBeDefined();
-    expect(landed?.type === 'landed' && landed.drop).toBeGreaterThan(3);
+    const events = tap(quick, 1);
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(['jumped']));
+    expect(quick.strokes).toBe(cfg.swim.strokes);
   });
 });
 
-describe('RobotController - float and battery', () => {
-  it('slows a fall to the float speed while jump is held, and drains the battery', () => {
-    const robot = standing();
-    robot.placeAt(10.5, 14);
-    robot.grounded = false;
-    const events = hold(robot, { move: 0, jump: true }, 60);
-    expect(events.map((e) => e.type)).toContain('floatStarted');
-    expect(robot.floating).toBe(true);
-    expect(robot.vy).toBeCloseTo(-cfg.float.fallSpeed, 2);
-    expect(robot.battery).toBeCloseTo(1 - cfg.float.drainPerSecond, 2);
+describe('RobotController - sinking underwater', () => {
+  it('sinks slowly with no input, never faster than the sink speed', () => {
+    const robot = inWater(25);
+    hold(robot, IDLE, 120);
+    expect(robot.vy).toBeCloseTo(-cfg.sinkSpeed, 9);
+    // Two seconds of sinking covers only a few tiles.
+    expect(25 - robot.feet).toBeLessThan(cfg.sinkSpeed * 2);
   });
 
-  it('falls at full speed without the jump key held', () => {
-    const robot = standing();
-    robot.placeAt(10.5, 14);
-    robot.grounded = false;
-    hold(robot, IDLE, 30);
-    expect(robot.floating).toBe(false);
-    expect(robot.vy).toBeLessThan(-cfg.float.fallSpeed * 3);
+  it('gives holding Space no effect beyond the first tap', () => {
+    const held = inWater(25);
+    const tapped = inWater(25);
+    hold(held, SPACE, 90);
+    tap(tapped);
+    hold(tapped, IDLE, 88);
+    expect(held.strokes).toBe(cfg.swim.strokes - 1);
+    expect(held.feet).toBeCloseTo(tapped.feet, 9);
+  });
+});
+
+describe('RobotController - swim strokes', () => {
+  it('turns a tap in open water into an upward stroke that uses one stroke', () => {
+    const robot = inWater(20);
+    hold(robot, IDLE, 30); // sinking
+    const events = tap(robot);
+    expect(events).toContainEqual({ type: 'stroke', left: cfg.swim.strokes - 1 });
+    expect(robot.vy).toBeGreaterThan(0);
+    expect(robot.sinceStroke).toBeLessThan(0.05);
   });
 
-  it('stops floating when the battery runs out, and says so', () => {
-    const robot = standing();
-    robot.placeAt(10.5, 14);
-    robot.grounded = false;
-    robot.battery = 0.05;
-    const events = hold(robot, { move: 0, jump: true }, 30);
-    const types = events.map((e) => e.type);
-    expect(types).toContain('batteryEmpty');
-    expect(types).toContain('floatStopped');
-    expect(robot.floating).toBe(false);
-    expect(robot.battery).toBe(0);
+  it('lifts about two tiles per well-timed stroke', () => {
+    const robot = inWater(20);
+    tap(robot);
+    const peak = peakUntilLanded(robot) - 20;
+    expect(peak).toBeGreaterThan(1.8);
+    expect(peak).toBeLessThan(2.4);
   });
 
-  it('carries the robot much further across than a plain jump', () => {
-    const plain = standing();
-    plain.battery = 0;
-    fullJump(plain, { move: 1, jump: true });
-    const plainReach = plain.body.x - 10.5;
-
-    const raised = parseAscentLevel([
-      'E...................................',
-      '....................................',
-      '....................................',
-      '....................................',
-      '....................................',
-      '.S..................................',
-      '##..................................',
-      '....................................',
-      '....................................',
-      '....................................',
-      '####################################',
-    ]);
-    const floater = new RobotController(raised, 1.5, 5);
-    fullJump(floater, { move: 1, jump: true });
-    expect(floater.body.x - 1.5).toBeGreaterThan(plainReach * 2);
+  it('counts a double tap as one stroke', () => {
+    const robot = inWater(20);
+    tap(robot);
+    tap(robot);
+    expect(robot.strokes).toBe(cfg.swim.strokes - 1);
   });
 
-  it('recharges the battery while standing', () => {
+  it('runs out after the charge is spent, and says so on the last stroke', () => {
+    const robot = inWater(20);
+    const events: RobotEvent[] = [];
+    for (let i = 0; i < cfg.swim.strokes + 2; i += 1) {
+      events.push(...tap(robot));
+      events.push(...hold(robot, IDLE, 20));
+    }
+    expect(events.filter((e) => e.type === 'stroke')).toHaveLength(cfg.swim.strokes);
+    expect(events.filter((e) => e.type === 'strokesEmpty')).toHaveLength(1);
+    expect(robot.strokes).toBe(0);
+  });
+
+  it('climbs about thirteen tiles on a jump plus a full charge', () => {
     const robot = standing();
-    robot.battery = 0.2;
+    tap(robot);
+    let peak = robot.feet;
+    // Tap again each time the rise has slowed to a stop.
+    for (let i = 0; i < 1200; i += 1) {
+      const atTop = robot.vy <= 0 && !robot.grounded;
+      robot.step(DT, { move: 0, jump: atTop && robot.strokes > 0 && i % 2 === 0 });
+      peak = Math.max(peak, robot.feet);
+      if (robot.grounded && i > 10) break;
+    }
+    const rise = peak - 1;
+    expect(rise).toBeGreaterThan(12);
+    expect(rise).toBeLessThan(14);
+  });
+
+  it('refills strokes while standing, one at a time, and not in open water', () => {
+    const robot = standing();
+    robot.strokes = 0;
+    hold(robot, IDLE, 9); // 0.15 s: one stroke back, not all
+    expect(robot.strokes).toBeGreaterThan(0);
+    expect(robot.strokes).toBeLessThan(cfg.swim.strokes);
     hold(robot, IDLE, 60);
-    expect(robot.battery).toBe(1);
+    expect(robot.strokes).toBe(cfg.swim.strokes);
+
+    const swimmer = inWater(20);
+    swimmer.strokes = 1;
+    hold(swimmer, IDLE, 60);
+    expect(swimmer.strokes).toBe(1);
+  });
+
+  it('reports the drop from the peak when it lands', () => {
+    const robot = inWater(10);
+    tap(robot);
+    const events = hold(robot, IDLE, 600);
+    const landed = events.find((e) => e.type === 'landed');
+    expect(landed?.type === 'landed' && landed.drop).toBeGreaterThan(10);
   });
 });

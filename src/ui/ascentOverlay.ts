@@ -8,8 +8,9 @@
  * which draws between the last two steps so motion stays smooth at any
  * frame rate (D8).
  *
- * Controls: A/D or arrows move; Space, W or Up jumps, and holding it while
- * falling floats; R winches back to the last checkpoint; Esc or P pauses
+ * Controls: A/D or arrows move; Space, W or Up jumps off a platform, and
+ * each tap in open water is a swim stroke (a few per charge, refilled on a
+ * platform); R winches back to the last checkpoint; Esc or P pauses
  * (from the pause, Q returns to the ship). After surfacing, Enter returns.
  * Hiding the page pauses; losing focus lets go of held keys.
  */
@@ -48,8 +49,8 @@ const SWALLOW = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRig
 
 interface Hud {
   depth: HTMLElement;
-  battery: HTMLElement;
-  batteryFill: HTMLElement;
+  strokes: HTMLElement;
+  pips: HTMLElement[];
   marker: HTMLElement;
   notice: HTMLElement;
   pause: HTMLElement;
@@ -62,6 +63,14 @@ interface Pose {
   y: number;
   camX: number;
   camY: number;
+}
+
+/** Seconds the thruster glows after a stroke. */
+const THRUST_GLOW_SECONDS = 0.35;
+
+/** How bright the thruster is, 1 at a stroke fading to 0. */
+export function thrustGlow(sinceStroke: number): number {
+  return Math.max(0, 1 - sinceStroke / THRUST_GLOW_SECONDS);
 }
 
 export function formatClimbTime(seconds: number): string {
@@ -77,6 +86,12 @@ export class AscentOverlay {
   private drawer: AscentDrawer | null = null;
   private callbacks: AscentCallbacks | null = null;
   private readonly keys = new Set<string>();
+  /**
+   * A jump key went down since the last step. Swimming is tapping, and a
+   * quick tap can go down and up between two steps when frames drop; the
+   * latch makes sure every tap still reaches the rules once.
+   */
+  private tapped = false;
   private paused = false;
   private noticeLeft = 0;
   private previous: Pose = { x: 0, y: 0, camX: 0, camY: 0 };
@@ -133,7 +148,7 @@ export class AscentOverlay {
     this.camera = null;
     this.drawer = null;
     this.callbacks = null;
-    this.keys.clear();
+    this.releaseKeys();
     this.paused = false;
   }
 
@@ -144,6 +159,7 @@ export class AscentOverlay {
     if (!run || !camera || this.paused) return;
     this.previous = this.pose();
     const events = run.step(dt, this.input());
+    this.tapped = false;
     this.react(events);
     camera.update(dt, this.target(run), this.aspect());
     if (this.noticeLeft > 0) {
@@ -164,7 +180,7 @@ export class AscentOverlay {
       robotX: mix(this.previous.x, now.x),
       robotY: mix(this.previous.y, now.y),
       facing: run.robot.facing,
-      floating: run.robot.floating,
+      thrust: thrustGlow(run.robot.sinceStroke),
       checkpoint: run.checkpoint.index,
       cameraX: mix(this.previous.camX, now.camX),
       cameraY: mix(this.previous.camY, now.camY),
@@ -187,8 +203,8 @@ export class AscentOverlay {
           this.snapView();
           this.notify(`Winched back to marker ${event.checkpoint}`);
           break;
-        case 'batteryEmpty':
-          this.notify('Float battery empty - land to recharge');
+        case 'strokesEmpty':
+          this.notify('Out of strokes - find a platform to recharge');
           break;
         case 'surfaced':
           this.showResults(event.seconds);
@@ -218,7 +234,7 @@ export class AscentOverlay {
     this.hud.resultsTime.textContent = formatClimbTime(seconds);
     this.hud.results.hidden = false;
     this.hud.notice.hidden = true;
-    this.keys.clear();
+    this.releaseKeys();
   }
 
   private refreshHud(): void {
@@ -227,11 +243,10 @@ export class AscentOverlay {
     if (!run || !hud) return;
     const metres = run.depth * gameConfig.ascent.metresPerTile;
     hud.depth.textContent = `${metres.toFixed(1)} m`;
-    const charge = Math.round(run.robot.battery * 100);
-    hud.batteryFill.style.width = `${charge}%`;
-    hud.battery.setAttribute('aria-valuenow', String(charge));
-    hud.battery.classList.toggle('low', run.robot.battery < 0.25);
-    hud.battery.classList.toggle('active', run.robot.floating);
+    const left = run.robot.strokes;
+    hud.pips.forEach((pip, i) => pip.classList.toggle('spent', i >= left));
+    hud.strokes.setAttribute('aria-valuenow', String(left));
+    hud.strokes.classList.toggle('low', left <= 1);
     const total = run.level.checkpoints.length - 1;
     hud.marker.textContent = `Marker ${run.checkpoint.index} / ${total}`;
   }
@@ -258,12 +273,18 @@ export class AscentOverlay {
 
   private input(): { move: number; jump: boolean } {
     const has = (set: Set<string>): boolean => [...set].some((code) => this.keys.has(code));
-    return { move: (has(RIGHT) ? 1 : 0) - (has(LEFT) ? 1 : 0), jump: has(JUMP) };
+    return { move: (has(RIGHT) ? 1 : 0) - (has(LEFT) ? 1 : 0), jump: has(JUMP) || this.tapped };
+  }
+
+  /** Let go of everything held, and forget a tap not yet used. */
+  private releaseKeys(): void {
+    this.keys.clear();
+    this.tapped = false;
   }
 
   private setPaused(paused: boolean): void {
     this.paused = paused;
-    this.keys.clear();
+    this.releaseKeys();
     if (this.hud) this.hud.pause.hidden = !paused;
   }
 
@@ -280,15 +301,16 @@ export class AscentOverlay {
     const gauge = el('div', 'gauge');
     const depthLabel = el('span', 'label', 'Depth');
     const depth = el('strong', 'depth');
-    const battery = el('div', 'battery');
-    battery.setAttribute('role', 'meter');
-    battery.setAttribute('aria-label', 'Float battery');
-    battery.setAttribute('aria-valuemin', '0');
-    battery.setAttribute('aria-valuemax', '100');
-    const batteryFill = el('i');
-    battery.append(batteryFill);
+    const total = gameConfig.ascent.swim.strokes;
+    const strokes = el('div', 'strokes');
+    strokes.setAttribute('role', 'meter');
+    strokes.setAttribute('aria-label', 'Swim strokes left');
+    strokes.setAttribute('aria-valuemin', '0');
+    strokes.setAttribute('aria-valuemax', String(total));
+    const pips = Array.from({ length: total }, () => el('i'));
+    strokes.append(...pips);
     const marker = el('span', 'marker');
-    gauge.append(depthLabel, depth, el('span', 'label', 'Float'), battery, marker);
+    gauge.append(depthLabel, depth, el('span', 'label', 'Strokes'), strokes, marker);
 
     const title = el('div', 'title', 'Hadal ascent - diving unit feed');
     const notice = el('div', 'notice');
@@ -297,7 +319,7 @@ export class AscentOverlay {
     const hint = el(
       'div',
       'hint',
-      'A / D move · Space jump · hold Space while falling to float · R recall · Esc pause',
+      'A / D move · Space jump · tap Space in water to swim up · land to recharge · R recall · Esc pause',
     );
 
     const pause = el('div', 'panel');
@@ -318,7 +340,7 @@ export class AscentOverlay {
     );
 
     root.append(title, gauge, notice, hint, pause, results);
-    return { depth, battery, batteryFill, marker, notice, pause, results, resultsTime };
+    return { depth, strokes, pips, marker, notice, pause, results, resultsTime };
   }
 
   // --- Input ---
@@ -353,6 +375,7 @@ export class AscentOverlay {
       this.refreshHud();
       return;
     }
+    if (JUMP.has(code)) this.tapped = true;
     if (LEFT.has(code) || RIGHT.has(code) || JUMP.has(code)) this.keys.add(code);
   };
 
@@ -361,7 +384,7 @@ export class AscentOverlay {
   };
 
   private readonly onBlur = (): void => {
-    this.keys.clear();
+    this.releaseKeys();
   };
 
   private readonly onVisibilityChange = (): void => {

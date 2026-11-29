@@ -1769,3 +1769,35 @@ Begin/Continue. The Hadal destination and Tactical tab entry are A2.
   cost on the P630 (measured in A3, when the real look goes in). The grey
   boxes are lit brighter than the final look so the layout reads while tuning.
 - Tests: 870 pass (65 new). Lint and build pass.
+
+### 2026-11-30 - Swimming instead of floating (author's playtest)
+
+**Why:** after playing A1 the author asked for movement that fits being
+underwater: tap Space to keep going up, sink slowly on letting go, with a
+limited number of taps that come back on a platform, so the player has to
+find the next place to land.
+
+- `ascent/robotController.ts`: the float and its battery are gone. Space
+  on a platform jumps (free, about 3 tiles). Each tap in open water is a
+  stroke: it cancels sinking and adds upward speed (about 2 tiles a
+  stroke, capped). Five strokes a charge; one comes back every 0.1 s while
+  standing. Taps closer than 0.2 s count once, and a tap right after the
+  jump is not spent. With no stroke the robot sinks: gravity 9, top sink
+  speed 2.4 tiles/s. Holding Space does nothing extra. Jump cut removed.
+- A jump plus a full charge lifts about 13 tiles. `content/hadalLevel.ts`
+  reshaped for it: 24 by 111 tiles (about 275 m), platforms 4 to 9 rows
+  apart, overhangs and a narrow vent that make the way up go around, four
+  checkpoints.
+- HUD: five stroke pips instead of the battery bar (amber on the last one),
+  "Out of strokes - find a platform to recharge", new hint line. The robot
+  glows briefly on each stroke (`thrustGlow`).
+- Input fix found while checking: a quick tap that goes down and up
+  between two game steps (when frames drop) was lost. The overlay now
+  remembers each tap until a step uses it. Tested.
+- Level bot updated: it swims 0 to 5 strokes, at the top of each rise or at
+  a quick rhythm, steering at several moments. It reaches the surface and
+  every checkpoint; on two strokes a charge it cannot finish.
+- Not checked live this time: the preview pane was hidden (the session was
+  not open in a window), so the page's game loop did not run. Covered by
+  the controller, overlay and level-bot tests; the feel is for the author's
+  next playtest.

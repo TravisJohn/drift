@@ -722,26 +722,33 @@ export const gameConfig = {
     /** How fast horizontal speed approaches the target, tiles/s². */
     groundAccel: 38,
     airAccel: 16,
-    gravity: 20,
     /**
-     * Gives a jump of about 3.3 tiles: jumpSpeed² / (2 · gravity). The
-     * level (content/hadalLevel.ts) is laid out for a rise of 3 rows.
+     * Underwater: a weak pull down and a low top sinking speed, so letting
+     * go of Space means drifting slowly down, not dropping.
      */
-    jumpSpeed: 11.5,
-    /** Releasing jump while rising keeps this share of the upward speed. */
-    jumpCut: 0.45,
-    maxFallSpeed: 12,
+    gravity: 9,
+    sinkSpeed: 2.4,
+    /** A jump off a platform (free): about 3.1 tiles, jumpSpeed² / (2 · gravity). */
+    jumpSpeed: 7.5,
     /** Grace after walking off a ledge, and an early press remembered. */
     coyoteSeconds: 0.1,
     jumpBufferSeconds: 0.12,
-    float: {
-      /** Fastest fall while floating, tiles/s. */
-      fallSpeed: 1.4,
-      /** How quickly a fast fall is slowed to the float speed (rate /s). */
-      grip: 10,
-      /** Battery is 0..1. A full charge floats for about 2.5 s. */
-      drainPerSecond: 0.4,
-      rechargePerSecond: 1.6,
+    /**
+     * Swimming: each tap of Space in open water is one stroke upward. Strokes
+     * are limited and refill only while standing, so the climb is a search
+     * for the next platform. Each stroke lifts about 2 tiles, so one full
+     * charge plus the jump lifts about 13 (content/hadalLevel.ts asks for at
+     * most about 9 between platforms).
+     */
+    swim: {
+      strokes: 5,
+      /** Upward speed a stroke adds, tiles/s, and the fastest a swimmer rises. */
+      strokeSpeed: 6,
+      maxRiseSpeed: 8,
+      /** Taps closer together than this are one stroke (no wasted strokes on a double tap). */
+      strokeCooldown: 0.2,
+      /** Seconds standing to win back one stroke. */
+      refillSeconds: 0.1,
     },
     /** A landing at least this many tiles below the jump's peak is a fall. */
     fallReportTiles: 4,
@@ -752,7 +759,7 @@ export const gameConfig = {
     tetherCatchTiles: 3,
     /** The depth readout's scale: metres of water per tile. */
     metresPerTile: 2.5,
-    /** Seconds a HUD notice (checkpoint, tether, battery) stays up. */
+    /** Seconds a HUD notice (checkpoint, tether, strokes) stays up. */
     noticeSeconds: 2.4,
     /** Follow camera: distance back, upward lean, look-ahead, smoothing. */
     camera: {

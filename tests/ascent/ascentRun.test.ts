@@ -90,7 +90,7 @@ describe('AscentRun', () => {
     const r = new AscentRun(tall, { ...gameConfig.ascent, tetherCatchTiles: 100 });
     r.robot.placeAt(3.5, 7);
     r.robot.grounded = false;
-    const events = run(120, r);
+    const events = run(400, r); // underwater sinking is slow
     const fell = events.find((e) => e.type === 'fell');
     expect(fell).toBeDefined();
     expect(fell?.type === 'fell' && fell.tiles).toBeCloseTo(6, 1);
