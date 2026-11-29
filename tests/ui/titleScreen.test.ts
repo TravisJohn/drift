@@ -40,6 +40,18 @@ describe('TitleScreen', () => {
     expect(onBegin).toHaveBeenCalledOnce();
   });
 
+  it('shows a notice under Begin when there is one, so a slow setup is explained', () => {
+    screen.show({ onBegin: () => undefined, notice: 'Graphics acceleration is off.' });
+    const notice = document.querySelector('#title .notice');
+    expect(notice?.textContent).toBe('Graphics acceleration is off.');
+    expect(notice?.getAttribute('role')).toBe('alert');
+  });
+
+  it('shows no notice box when there is nothing to warn about', () => {
+    screen.show({ onBegin: () => undefined, notice: null });
+    expect(document.querySelector('#title .notice')).toBeNull();
+  });
+
   it('close() without Begin never notifies (dispose path)', () => {
     const onBegin = vi.fn();
     screen.show({ onBegin: onBegin as () => void });

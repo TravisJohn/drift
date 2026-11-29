@@ -8,6 +8,8 @@
 
 export interface TitleScreenCallbacks {
   readonly dockedAt?: string | undefined;
+  /** A warning shown under Begin, e.g. that graphics acceleration is off. */
+  readonly notice?: string | null | undefined;
   /** The player pressed Begin (a genuine user gesture). */
   onBegin(): void;
 }
@@ -47,6 +49,13 @@ export class TitleScreen {
     });
 
     panel.append(name, tagline, begin);
+    if (callbacks.notice) {
+      const notice = document.createElement('p');
+      notice.className = 'notice';
+      notice.setAttribute('role', 'alert');
+      notice.textContent = callbacks.notice;
+      panel.append(notice);
+    }
     this.root.appendChild(panel);
     parent.appendChild(this.root);
   }

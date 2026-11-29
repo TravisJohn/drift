@@ -77,3 +77,28 @@ export function shortGpuName(description: string): string {
 export function isIntegratedGpu(name: string): boolean {
   return /\b(Intel|UHD|Iris|HD Graphics)\b/i.test(name) && !/\bArc\b/i.test(name);
 }
+
+/**
+ * True when the browser is drawing on the processor instead of a graphics
+ * chip - usually because its graphics acceleration is switched off, the
+ * chip is blocklisted, or the session is over Remote Desktop. Drift runs
+ * at single-digit frame rates there, so the player should be told.
+ * Names: Windows WARP ("Microsoft Basic Render Driver"), Chrome's
+ * SwiftShader, Mesa's llvmpipe/softpipe, and generic software rasterizers.
+ */
+export function isSoftwareRenderer(name: string): boolean {
+  return /SwiftShader|llvmpipe|softpipe|Basic Render|Software (Renderer|Rasterizer)/i.test(name);
+}
+
+/**
+ * What to tell the player about their graphics before play, or null when
+ * there is nothing to say.
+ */
+export function graphicsNotice(name: string): string | null {
+  if (!isSoftwareRenderer(name)) return null;
+  return (
+    'Your browser is drawing without your graphics chip, so DRIFT will run slowly. ' +
+    "Turn on graphics acceleration in the browser's settings (Chrome and Edge: " +
+    'Settings, System) and restart the browser.'
+  );
+}

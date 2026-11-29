@@ -34,7 +34,12 @@ import { DestinationMenu } from './ui/destinationMenu';
 import { SpaceScene } from './world/space/spaceScene';
 import { RenderPipeline } from './rendering/renderPipeline';
 import { AdaptiveResolution } from './rendering/adaptiveResolution';
-import { fitRenderScale, isIntegratedGpu, shortGpuName } from './rendering/renderScale';
+import {
+  fitRenderScale,
+  graphicsNotice,
+  isIntegratedGpu,
+  shortGpuName,
+} from './rendering/renderScale';
 import { type InteriorEnvironment, createInteriorEnvironment } from './rendering/environment';
 import {
   computeTravelView,
@@ -413,6 +418,7 @@ export class Game {
     this.titleScreen.show({
       onBegin: () => this.beginSession(),
       dockedAt: this.progress.canContinue ? getLocation(this.shipState.locationId).name : undefined,
+      notice: graphicsNotice(this.gpuName),
     });
     this.spaceScene.prepare(this.renderer);
     this.calibrateResolution();

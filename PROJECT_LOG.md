@@ -1627,3 +1627,42 @@ door strips, the near-camera patch (including fail-loud on a Three.js
 rename or a clashing shader hook), that every bright fixture is limited,
 and the soft threshold. Checked in the embedded pane only (integrated
 graphics); the author's own browser is still to be checked.
+
+## 2026-11-29 - Frame rate checked in the author's own browser
+
+**Why:** the author wanted a smoother game and asked whether performance
+had reached its limit. Every earlier frame time came from the hidden
+embedded pane; PRD criterion 3 (steady 60 fps) had never been checked in
+a normal browser.
+
+- First F2 reading in the author's browser: 8 fps at 0.50x,
+  "Microsoft Basic Render Driver". Graphics acceleration was off, so the
+  browser drew every frame in software on the processor. Not a game
+  problem.
+- With the browser's graphics acceleration switched on: 60 fps at 1280x472
+  (0.50x) on Intel UHD Graphics P630, and the author reports it as fluid.
+  PRD criterion 3 now passes on the author's machine.
+- F2 needs Fn+F2 on this laptop; plain F2 is taken by the keyboard.
+
+What this means for further performance work:
+- On this chip the game holds 60 fps only at its lowest drawing
+  resolution (`adaptive.minScale` 0.5). Smoothness is there; the cost is
+  sharpness. More speed would have to come from a cheaper scene, which
+  would let the game draw sharper at the same frame rate, not from more
+  resolution tricks.
+- A view heavier than the current ones has no lower resolution left to
+  fall back on, so new visuals should be measured on this chip before
+  they land.
+
+Follow-up done (branch `experiment/software-render-warning`): the title
+screen now warns when the browser is drawing in software.
+- `rendering/renderScale.ts`: `isSoftwareRenderer` recognises Windows WARP
+  ("Microsoft Basic Render Driver"), SwiftShader, llvmpipe/softpipe and
+  generic software renderers; `graphicsNotice` gives the words. Tested on
+  real renderer strings passed through `shortGpuName`, so a change to the
+  name shortening cannot hide the case. An unknown chip is not flagged.
+- `ui/titleScreen.ts`: an optional notice under Begin (amber box,
+  `role="alert"`). Play is not blocked.
+- Checked in the preview by feeding the title screen the WARP name: the
+  box shows, and with the real Intel chip it does not. Not seen with a
+  real software renderer, since this machine now has acceleration on.

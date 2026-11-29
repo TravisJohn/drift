@@ -284,6 +284,19 @@
   transition: background 0.25s ease;
 }
 
+/* Warning under Begin, e.g. graphics acceleration is off. */
+#title .notice {
+  max-width: 440px;
+  margin: 28px auto 0;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f4cc7c;
+  background: rgba(244, 204, 124, 0.08);
+  border: 1px solid rgba(244, 204, 124, 0.4);
+  border-radius: 4px;
+}
+
 #title .begin:hover,
 #pause .resume:hover {
   background: rgba(127, 212, 232, 0.22);

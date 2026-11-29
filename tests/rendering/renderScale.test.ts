@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fitRenderScale, isIntegratedGpu, shortGpuName } from '../../src/rendering/renderScale';
+import {
+  fitRenderScale,
+  graphicsNotice,
+  isIntegratedGpu,
+  isSoftwareRenderer,
+  shortGpuName,
+} from '../../src/rendering/renderScale';
 
 const MIN = 0.5;
 const MAX = 2;
@@ -105,5 +111,41 @@ describe('isIntegratedGpu (when to suggest the faster chip)', () => {
     expect(isIntegratedGpu('AMD Radeon RX 6600')).toBe(false);
     expect(isIntegratedGpu('Intel Arc A770 Graphics')).toBe(false);
     expect(isIntegratedGpu('Unknown graphics')).toBe(false);
+  });
+});
+
+describe('isSoftwareRenderer (graphics acceleration off: the game would crawl)', () => {
+  // Real renderer strings, passed through shortGpuName as the game does,
+  // so a change to the name shortening cannot hide the software case.
+  const softwareStrings = [
+    'ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)',
+    'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+    'Google SwiftShader',
+    'llvmpipe (LLVM 15.0.7, 256 bits)',
+    'Apple Software Renderer',
+  ];
+
+  it.each(softwareStrings)('recognises %s', (raw) => {
+    expect(isSoftwareRenderer(shortGpuName(raw))).toBe(true);
+  });
+
+  it('does not flag real graphics chips or an unknown one', () => {
+    expect(isSoftwareRenderer('Intel UHD Graphics P630')).toBe(false);
+    expect(isSoftwareRenderer('NVIDIA Quadro P2000')).toBe(false);
+    expect(isSoftwareRenderer('AMD Radeon RX 6600')).toBe(false);
+    expect(isSoftwareRenderer('Apple M2')).toBe(false);
+    // Unknown means the browser hid the name, not that drawing is slow.
+    expect(isSoftwareRenderer('Unknown graphics')).toBe(false);
+  });
+});
+
+describe('graphicsNotice (what the title screen tells the player)', () => {
+  it('tells a software-rendering player to turn on graphics acceleration', () => {
+    expect(graphicsNotice('Microsoft Basic Render Driver')).toMatch(/graphics acceleration/i);
+  });
+
+  it('says nothing on a real graphics chip, integrated included', () => {
+    expect(graphicsNotice('Intel UHD Graphics P630')).toBeNull();
+    expect(graphicsNotice('NVIDIA Quadro P2000')).toBeNull();
   });
 });
