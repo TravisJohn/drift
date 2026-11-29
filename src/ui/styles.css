@@ -1705,7 +1705,8 @@
   position: fixed;
   inset: 0;
   z-index: 20;
-  pointer-events: none;
+  /* Takes the mouse (aiming), so nothing reaches the ship canvas beneath. */
+  cursor: crosshair;
   color: var(--paper);
   font:
     15px 'Segoe UI',

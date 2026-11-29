@@ -8,6 +8,7 @@
  *   S  start (one): the robot stands on whatever is beneath it
  *   C  checkpoint: a marker the robot passes through
  *   E  surface exit: reaching any E cell completes the climb
+ *   R  enemy robot: patrols open water to either side of this cell
  *   .  open water (any other character is rejected)
  *
  * Coordinates: x right, y up, one unit per tile. Rows are written top
@@ -36,11 +37,13 @@ export interface AscentLevel {
   /** The start first, then every C marker from the lowest up. */
   readonly checkpoints: readonly Checkpoint[];
   readonly exits: readonly TilePoint[];
+  /** Enemy robots' home cells (R), bottom up. */
+  readonly enemies: readonly TilePoint[];
   tileAt(col: number, row: number): Tile;
   isExit(col: number, row: number): boolean;
 }
 
-const LEGEND = new Set(['#', '=', 'S', 'C', 'E', '.']);
+const LEGEND = new Set(['#', '=', 'S', 'C', 'E', 'R', '.']);
 
 /** Turn text rows (top first) into a level. Throws on malformed content. */
 export function parseAscentLevel(rows: readonly string[]): AscentLevel {
@@ -55,6 +58,7 @@ export function parseAscentLevel(rows: readonly string[]): AscentLevel {
   const starts: TilePoint[] = [];
   const markers: TilePoint[] = [];
   const exits: TilePoint[] = [];
+  const enemies: TilePoint[] = [];
 
   rows.forEach((line, lineIndex) => {
     if (line.length !== width) {
@@ -70,6 +74,7 @@ export function parseAscentLevel(rows: readonly string[]): AscentLevel {
       else if (ch === '=') tiles[index] = 'ledge';
       else if (ch === 'S') starts.push({ col, row });
       else if (ch === 'C') markers.push({ col, row });
+      else if (ch === 'R') enemies.push({ col, row });
       else if (ch === 'E') {
         exits.push({ col, row });
         exitCells.add(index);
@@ -99,7 +104,8 @@ export function parseAscentLevel(rows: readonly string[]): AscentLevel {
   const isExit = (col: number, row: number): boolean =>
     col >= 0 && col < width && row >= 0 && row < height && exitCells.has(row * width + col);
 
-  return { width, height, start, checkpoints, exits, tileAt, isExit };
+  enemies.sort((a, b) => a.row - b.row || a.col - b.col);
+  return { width, height, start, checkpoints, exits, enemies, tileAt, isExit };
 }
 
 /**

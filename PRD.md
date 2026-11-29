@@ -194,8 +194,17 @@ the art, characters and HUD here are our own.
   and rock layers behind the play plane.
 - **Levels (author's choice):** one handcrafted climb with checkpoints,
   stored as data.
-- **Out of scope for v1:** enemies, weapons, inventory, hazards and
-  currents, more than one level, story beyond the start and end lines.
+- **Fight (added 2026-11-30, author's request):** hold right mouse to aim
+  an energy extractor: the robot sinks extra slowly (never stops) and an arc
+  with an arrow points at the mouse; left click fires a travelling bolt, so
+  the aim must lead for the robot's own sinking and the bolt's flight. Enemy
+  robots patrol short paths; touching one knocks the robot back and costs a
+  stroke. A hit destroys the enemy and refills every stroke, a reason to
+  fight on the way up. Destroyed enemies return after a while, out of sight.
+  The climb stays possible without fighting. Falling in general is slower.
+- **Out of scope for v1:** enemy attacks beyond the bump, inventory and
+  upgrades, hazards and currents, more than one level, story beyond the
+  start and end lines.
 - **Success:** the whole climb (about 3-5 minutes) is playable with no
   soft-locks; 60 fps on the Intel P630 at minimum resolution; physics,
   controller, level parsing and run rules are unit-tested; entering and

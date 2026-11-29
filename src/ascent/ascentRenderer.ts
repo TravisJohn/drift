@@ -5,15 +5,17 @@
  * A1 grey boxes: rock and ledges are two instanced meshes built once,
  * tinted from near-black at the sea floor to blue near the surface (the
  * colour is baked per tile, not lit per frame). The robot is a plain box
- * with an eye showing which way it faces. A3 replaces this look.
+ * with an eye showing which way it faces; it blinks while safe after a
+ * bump. The fight is drawn by FightVisuals. A3 replaces this look.
  */
 import * as THREE from 'three';
 import { gameConfig } from '../config/gameConfig';
 import { disposeObject3D } from '../rendering/dispose';
 import type { AscentLevel } from './ascentLevel';
+import { type FightFrame, FightVisuals } from './fightVisuals';
 
 /** Everything the renderer needs for one frame, already interpolated. */
-export interface AscentFrame {
+export interface AscentFrame extends FightFrame {
   /** Centre of the robot's box. */
   readonly robotX: number;
   readonly robotY: number;
@@ -24,6 +26,8 @@ export interface AscentFrame {
   readonly checkpoint: number;
   readonly cameraX: number;
   readonly cameraY: number;
+  /** Hide the robot this frame (it blinks while safe after a bump). */
+  readonly blink: boolean;
 }
 
 // A1 grey boxes are lit for readability, so the feel can be tuned; the
@@ -48,6 +52,7 @@ export class AscentRenderer {
   private readonly robotMaterial: THREE.MeshLambertMaterial;
   private readonly eye: THREE.Mesh;
   private readonly markers: THREE.InstancedMesh;
+  private readonly fight: FightVisuals;
   private markersShown = -1;
   private readonly water = new THREE.Color();
   private readonly size = new THREE.Vector2();
@@ -82,6 +87,9 @@ export class AscentRenderer {
     this.eye.position.y = halfHeight * 0.35;
     this.robot.add(hull, this.eye);
     this.scene.add(this.robot);
+
+    this.fight = new FightVisuals(level.enemies.length);
+    this.scene.add(this.fight.group);
   }
 
   render(renderer: THREE.WebGLRenderer, frame: AscentFrame): void {
@@ -98,7 +106,9 @@ export class AscentRenderer {
     this.robot.position.set(frame.robotX, frame.robotY, 0);
     this.eye.position.x = frame.facing * gameConfig.ascent.halfWidth * 0.55;
     this.robotMaterial.emissive.copy(THRUST).multiplyScalar(frame.thrust);
+    this.robot.visible = !frame.blink;
     this.showMarkers(frame.checkpoint);
+    this.fight.update(frame);
 
     // The renderer is shared with the ship view: hand its clear colour back.
     renderer.getClearColor(this.shipClear);

@@ -727,7 +727,7 @@ export const gameConfig = {
      * go of Space means drifting slowly down, not dropping.
      */
     gravity: 9,
-    sinkSpeed: 2.4,
+    sinkSpeed: 1.5,
     /** A jump off a platform (free): about 3.1 tiles, jumpSpeed² / (2 · gravity). */
     jumpSpeed: 7.5,
     /** Grace after walking off a ledge, and an early press remembered. */
@@ -749,6 +749,40 @@ export const gameConfig = {
       strokeCooldown: 0.2,
       /** Seconds standing to win back one stroke. */
       refillSeconds: 0.1,
+    },
+    /**
+     * The fight (PRD section 11): hold right mouse to aim the energy
+     * extractor, left click to fire. A hit on an enemy refills every stroke.
+     */
+    fight: {
+      /** Aiming: the robot sinks this slowly (never stops) and drifts at this share of run speed. */
+      aimSinkSpeed: 0.5,
+      aimMoveScale: 0.4,
+      /** How quickly a faster sink eases down to the aiming sink (rate /s). */
+      aimSettleRate: 8,
+      bolt: {
+        /** Tiles/s, and tiles flown before it fades. */
+        speed: 18,
+        range: 9,
+        /** Seconds between shots; only one bolt flies at a time. */
+        cooldown: 0.6,
+      },
+      enemy: {
+        /** Hit circle radius, patrol speed (tiles/s) and reach each side of its marker. */
+        radius: 0.45,
+        speed: 1.5,
+        patrolTiles: 3,
+        /** A destroyed enemy returns after this long, once the robot is this far away. */
+        respawnSeconds: 12,
+        respawnDistance: 8,
+      },
+      bump: {
+        /** Knockback away from the enemy (tiles/s across) and a small lift. */
+        knockSpeed: 5,
+        knockLift: 3,
+        /** Seconds the robot cannot be bumped again (it blinks). */
+        safeSeconds: 1,
+      },
     },
     /** A landing at least this many tiles below the jump's peak is a fall. */
     fallReportTiles: 4,

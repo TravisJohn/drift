@@ -10,14 +10,20 @@
  *
  * Controls: A/D or arrows move; Space, W or Up jumps off a platform, and
  * each tap in open water is a swim stroke (a few per charge, refilled on a
- * platform); R winches back to the last checkpoint; Esc or P pauses
- * (from the pause, Q returns to the ship). After surfacing, Enter returns.
- * Hiding the page pauses; losing focus lets go of held keys.
+ * platform); hold the right mouse button to aim the energy extractor at
+ * the pointer and left click to fire; R winches back to the last
+ * checkpoint; Esc or P pauses (from the pause, Q returns to the ship).
+ * After surfacing, Enter returns. Hiding the page pauses; losing focus
+ * lets go of held keys and buttons.
+ *
+ * The overlay takes the mouse itself (it covers the canvas), so a
+ * right-drag here never turns the ship's camera underneath.
  */
 import type * as THREE from 'three';
 import { AscentCamera } from '../ascent/ascentCamera';
 import { type AscentFrame, AscentRenderer } from '../ascent/ascentRenderer';
-import { type AscentEvent, AscentRun } from '../ascent/ascentRun';
+import { type AscentEvent, type AscentInput, AscentRun } from '../ascent/ascentRun';
+import { BURST_SECONDS, type Burst } from '../ascent/fightVisuals';
 import { gameConfig } from '../config/gameConfig';
 import { el } from './dashboard/panel';
 
@@ -37,8 +43,8 @@ export interface AscentDrawer {
 
 export interface AscentOverlayOptions {
   readonly makeDrawer?: (run: AscentRun) => AscentDrawer;
-  /** Viewport width / height, for the camera's edge clamping. */
-  readonly aspect?: () => number;
+  /** Viewport size in CSS pixels: camera edge clamping and pointer aiming. */
+  readonly viewSize?: () => { width: number; height: number };
 }
 
 const LEFT = new Set(['KeyA', 'ArrowLeft']);
@@ -64,6 +70,9 @@ interface Pose {
   camX: number;
   camY: number;
 }
+
+/** Blinks per second while the robot is safe after a bump. */
+const BLINK_HZ = 12;
 
 /** Seconds the thruster glows after a stroke. */
 const THRUST_GLOW_SECONDS = 0.35;
@@ -92,6 +101,15 @@ export class AscentOverlay {
    * latch makes sure every tap still reaches the rules once.
    */
   private tapped = false;
+  /** Right mouse held: aiming the extractor. */
+  private aiming = false;
+  /** A left click while aiming, waiting for the next step (latched like a tap). */
+  private fireQueued = false;
+  /** The pointer in CSS pixels, or null before it has moved (aim at screen centre). */
+  private pointer: { x: number; y: number } | null = null;
+  /** The extractor's direction last step while aiming, for drawing. */
+  private aimDir: { x: number; y: number } | null = null;
+  private bursts: { x: number; y: number; age: number; kind: Burst['kind'] }[] = [];
   private paused = false;
   private noticeLeft = 0;
   private previous: Pose = { x: 0, y: 0, camX: 0, camY: 0 };
@@ -124,6 +142,9 @@ export class AscentOverlay {
 
     this.root = el('div');
     this.root.id = 'ascent';
+    this.root.addEventListener('mousedown', this.onMouseDown);
+    this.root.addEventListener('mousemove', this.onMouseMove);
+    this.root.addEventListener('contextmenu', this.onContextMenu);
     this.hud = this.buildHud(this.root);
     parent.appendChild(this.root);
     this.refreshHud();
@@ -131,6 +152,7 @@ export class AscentOverlay {
     document.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    window.addEventListener('mouseup', this.onMouseUp);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
@@ -139,6 +161,7 @@ export class AscentOverlay {
     document.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('mouseup', this.onMouseUp);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.drawer?.dispose();
     this.root?.remove();
@@ -149,6 +172,9 @@ export class AscentOverlay {
     this.drawer = null;
     this.callbacks = null;
     this.releaseKeys();
+    this.pointer = null;
+    this.aimDir = null;
+    this.bursts = [];
     this.paused = false;
   }
 
@@ -158,8 +184,14 @@ export class AscentOverlay {
     const camera = this.camera;
     if (!run || !camera || this.paused) return;
     this.previous = this.pose();
-    const events = run.step(dt, this.input());
+    const input = this.input();
+    const events = run.step(dt, input);
+    this.aimDir = run.aimFor(input);
     this.tapped = false;
+    this.fireQueued = false;
+    this.bursts = this.bursts
+      .map((b) => ({ ...b, age: b.age + dt }))
+      .filter((b) => b.age < BURST_SECONDS);
     this.react(events);
     camera.update(dt, this.target(run), this.aspect());
     if (this.noticeLeft > 0) {
@@ -184,6 +216,11 @@ export class AscentOverlay {
       checkpoint: run.checkpoint.index,
       cameraX: mix(this.previous.camX, now.camX),
       cameraY: mix(this.previous.camY, now.camY),
+      blink: run.enemies.safe && Math.floor(run.time * BLINK_HZ) % 2 === 0,
+      enemies: run.enemies.enemies,
+      bolt: run.extractor.bolt,
+      aim: this.aiming ? this.aimDir : null,
+      bursts: this.bursts,
     });
   }
 
@@ -205,6 +242,18 @@ export class AscentOverlay {
           break;
         case 'strokesEmpty':
           this.notify('Out of strokes - find a platform to recharge');
+          break;
+        case 'extracted':
+          this.notify('Energy extracted - strokes refilled');
+          break;
+        case 'bumped':
+          this.notify('Hit by a patrol robot - stroke lost');
+          break;
+        case 'hit':
+          this.bursts.push({ x: event.x, y: event.y, age: 0, kind: 'hit' });
+          break;
+        case 'blocked':
+          this.bursts.push({ x: event.x, y: event.y, age: 0, kind: 'spark' });
           break;
         case 'surfaced':
           this.showResults(event.seconds);
@@ -266,20 +315,43 @@ export class AscentOverlay {
     };
   }
 
+  private viewSize(): { width: number; height: number } {
+    const read =
+      this.options.viewSize ?? (() => ({ width: window.innerWidth, height: window.innerHeight }));
+    const { width, height } = read();
+    return { width: Math.max(1, width), height: Math.max(1, height) };
+  }
+
   private aspect(): number {
-    const read = this.options.aspect ?? (() => window.innerWidth / Math.max(1, window.innerHeight));
-    return read();
+    const { width, height } = this.viewSize();
+    return width / height;
   }
 
-  private input(): { move: number; jump: boolean } {
+  /** The level point under the pointer (the screen centre before it moves). */
+  private aimPoint(): { x: number; y: number } | null {
+    if (!this.camera) return null;
+    const { width, height } = this.viewSize();
+    const ndcX = this.pointer ? (this.pointer.x / width) * 2 - 1 : 0;
+    const ndcY = this.pointer ? 1 - (this.pointer.y / height) * 2 : 0;
+    return this.camera.screenToWorld(ndcX, ndcY, this.aspect());
+  }
+
+  private input(): AscentInput {
     const has = (set: Set<string>): boolean => [...set].some((code) => this.keys.has(code));
-    return { move: (has(RIGHT) ? 1 : 0) - (has(LEFT) ? 1 : 0), jump: has(JUMP) || this.tapped };
+    return {
+      move: (has(RIGHT) ? 1 : 0) - (has(LEFT) ? 1 : 0),
+      jump: has(JUMP) || this.tapped,
+      aim: this.aiming ? this.aimPoint() : null,
+      fire: this.aiming && this.fireQueued,
+    };
   }
 
-  /** Let go of everything held, and forget a tap not yet used. */
+  /** Let go of everything held (keys and mouse buttons), and forget unused taps and clicks. */
   private releaseKeys(): void {
     this.keys.clear();
     this.tapped = false;
+    this.aiming = false;
+    this.fireQueued = false;
   }
 
   private setPaused(paused: boolean): void {
@@ -319,7 +391,7 @@ export class AscentOverlay {
     const hint = el(
       'div',
       'hint',
-      'A / D move · Space jump · tap Space in water to swim up · land to recharge · R recall · Esc pause',
+      'A / D move · Space jump · tap Space in water to swim up · land to recharge · hold right mouse to aim, left click to extract · R recall · Esc pause',
     );
 
     const pause = el('div', 'panel');
@@ -381,6 +453,30 @@ export class AscentOverlay {
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     this.keys.delete(event.code);
+  };
+
+  /**
+   * Mouse events, not pointer events: a left click while right is held is a
+   * chorded press, which fires no second pointerdown but does fire mousedown.
+   */
+  private readonly onMouseDown = (event: MouseEvent): void => {
+    event.preventDefault();
+    this.pointer = { x: event.clientX, y: event.clientY };
+    if (this.paused || this.run?.mode !== 'climbing') return;
+    if (event.button === 2) this.aiming = true;
+    else if (event.button === 0 && this.aiming) this.fireQueued = true;
+  };
+
+  private readonly onMouseUp = (event: MouseEvent): void => {
+    if (event.button === 2) this.aiming = false;
+  };
+
+  private readonly onMouseMove = (event: MouseEvent): void => {
+    this.pointer = { x: event.clientX, y: event.clientY };
+  };
+
+  private readonly onContextMenu = (event: MouseEvent): void => {
+    event.preventDefault();
   };
 
   private readonly onBlur = (): void => {

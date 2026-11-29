@@ -3,12 +3,17 @@
  *
  * Rows are written top first; the comment on each is its row number, with
  * row 0 the sea floor. Legend (parsed by ascent/ascentLevel.ts):
- *   #  rock   =  one-way ledge   S  start   C  checkpoint   E  surface   .  water
+ *   #  rock   =  one-way ledge   S  start   C  checkpoint   E  surface
+ *   R  enemy robot (patrols its row)   .  water
  *
  * Laid out for swimming (gameConfig.ascent.swim): a free jump of about 3
  * tiles plus five strokes of about 2 tiles each, refilled only on a
  * platform. Platforms are 4 to 9 rows apart, so most hops need strokes
- * and a careless one runs out. Overhangs make the way up go around:
+ * and a careless one runs out. Overhangs make the way up go around.
+ * Eight enemy robots guard the hard gaps, the shaft and the last stretch:
+ * draining one refills every stroke, a shortcut for a good shot. The climb
+ * can still be done without fighting (tests/content/hadalLevel.test.ts).
+ * Sections, bottom up:
  *   rows   0-19  sea floor: first strokes, an overhang sends you right; checkpoint 1
  *   rows  20-46  up the right, back across, through a narrow vent on the left; checkpoint 2
  *   rows  47-80  over to the shaft on the right, up its two ledges; checkpoint 3 on top
@@ -20,7 +25,7 @@ export const hadalLevelRows: readonly string[] = [
   '........................', // 108
   '........................', // 107
   '........................', // 106
-  '........................', // 105
+  '...R....................', // 105
   '........................', // 104
   '........................', // 103
   '........................', // 102
@@ -34,7 +39,7 @@ export const hadalLevelRows: readonly string[] = [
   '........................', // 94
   '........................', // 93
   '........................', // 92
-  '........................', // 91
+  '.........R..............', // 91
   '........................', // 90
   '........................', // 89
   '........................', // 88
@@ -54,7 +59,7 @@ export const hadalLevelRows: readonly string[] = [
   '##################...===', // 74
   '##################......', // 73
   '##################......', // 72
-  '##################......', // 71
+  '##################...R..', // 71
   '##################......', // 70
   '##################......', // 69
   '##################......', // 68
@@ -69,7 +74,7 @@ export const hadalLevelRows: readonly string[] = [
   '....................####', // 59
   '........................', // 58
   '........................', // 57
-  '........................', // 56
+  '.................R......', // 56
   '........................', // 55
   '........................', // 54
   '........................', // 53
@@ -82,7 +87,7 @@ export const hadalLevelRows: readonly string[] = [
   '......C.................', // 46
   '...#######..............', // 45
   '...#######..............', // 44
-  '........................', // 43
+  '.............R..........', // 43
   '........................', // 42
   '..###############.......', // 41
   '..###############.......', // 40
@@ -94,14 +99,14 @@ export const hadalLevelRows: readonly string[] = [
   '........................', // 34
   '....######..............', // 33
   '........................', // 32
-  '........................', // 31
+  '...............R........', // 31
   '........................', // 30
   '........................', // 29
   '........................', // 28
   '...............======...', // 27
   '........................', // 26
   '........................', // 25
-  '........................', // 24
+  '.........R..............', // 24
   '........................', // 23
   '........................', // 22
   '###############.........', // 21
@@ -115,7 +120,7 @@ export const hadalLevelRows: readonly string[] = [
   '......======............', // 13
   '........................', // 12
   '........................', // 11
-  '........................', // 10
+  '.............R..........', // 10
   '........................', // 9
   '........................', // 8
   '........................', // 7

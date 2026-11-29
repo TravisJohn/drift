@@ -21,6 +21,34 @@ function release(code: string): void {
   document.dispatchEvent(new KeyboardEvent('keyup', { code }));
 }
 
+const RIGHT_BUTTON = 2;
+const LEFT_BUTTON = 0;
+
+/** A mouse button going down on the overlay at a screen point (CSS pixels). */
+function mouseDown(button: number, x = 800, y = 450): MouseEvent {
+  const root = document.getElementById('ascent');
+  if (!root) throw new Error('overlay closed');
+  const event = new MouseEvent('mousedown', {
+    button,
+    clientX: x,
+    clientY: y,
+    bubbles: true,
+    cancelable: true,
+  });
+  root.dispatchEvent(event);
+  return event;
+}
+
+function mouseUp(button: number): void {
+  window.dispatchEvent(new MouseEvent('mouseup', { button }));
+}
+
+function mouseMove(x: number, y: number): void {
+  document
+    .getElementById('ascent')
+    ?.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, bubbles: true }));
+}
+
 describe('AscentOverlay', () => {
   let overlay: AscentOverlay;
   let onEnd: ReturnType<typeof vi.fn<AscentCallbacks['onEnd']>>;
@@ -38,7 +66,7 @@ describe('AscentOverlay', () => {
           disposed += 1;
         },
       }),
-      aspect: () => 16 / 9,
+      viewSize: () => ({ width: 1600, height: 900 }),
     });
     onEnd = vi.fn<AscentCallbacks['onEnd']>();
     overlay.open({ onEnd });
@@ -91,6 +119,67 @@ describe('AscentOverlay', () => {
     // The tap is used once, not again on the following steps.
     for (let i = 0; i < 30; i += 1) overlay.update(DT);
     expect(r.robot.strokes).toBe(4);
+  });
+
+  it('aims while the right button is held: the arc points at the pointer, and the sink slows', () => {
+    const r = run();
+    r.robot.placeAt(10.5, 60);
+    r.robot.grounded = false;
+    mouseMove(1600, 450); // far right of the screen, level with the camera
+    mouseDown(RIGHT_BUTTON, 1600, 450);
+    for (let i = 0; i < 90; i += 1) overlay.update(DT);
+    overlay.render({} as THREE.WebGLRenderer, 1);
+    const frame = frames.at(-1);
+    expect(frame?.aim?.x).toBeGreaterThan(0.5);
+    expect(r.robot.vy).toBeCloseTo(-0.5, 2);
+    mouseUp(RIGHT_BUTTON);
+    overlay.update(DT);
+    overlay.render({} as THREE.WebGLRenderer, 1);
+    expect(frames.at(-1)?.aim).toBeNull();
+  });
+
+  it('fires the extractor on a left click while aiming, and not without aiming', () => {
+    const r = run();
+    mouseDown(LEFT_BUTTON);
+    overlay.update(DT);
+    expect(r.extractor.bolt).toBeNull();
+    mouseDown(RIGHT_BUTTON);
+    mouseDown(LEFT_BUTTON); // a chorded click: right is still held
+    overlay.update(DT);
+    expect(r.extractor.bolt).not.toBeNull();
+  });
+
+  it('keeps the browser menu away from a right click', () => {
+    const root = document.getElementById('ascent');
+    const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    root?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('stops aiming on pause, so the robot is not left aiming on resume', () => {
+    mouseDown(RIGHT_BUTTON);
+    press('Escape');
+    press('Escape');
+    overlay.update(DT);
+    overlay.render({} as THREE.WebGLRenderer, 1);
+    expect(frames.at(-1)?.aim).toBeNull();
+  });
+
+  it('passes the enemies to the drawer and notices a refill when one is drained', () => {
+    const r = run();
+    overlay.render({} as THREE.WebGLRenderer, 1);
+    expect(frames.at(-1)?.enemies).toHaveLength(r.level.enemies.length);
+    const enemy = r.enemies.enemies[0];
+    if (!enemy) throw new Error('the climb has no enemies');
+    // Put the robot just left of the first enemy, level with it, and fire right.
+    r.robot.placeAt(enemy.x - 1.6, enemy.y - 0.42);
+    r.robot.grounded = false;
+    r.robot.strokes = 0;
+    const bolts = r.extractor;
+    bolts.fire(enemy.x - 1.6, enemy.y, 1, 0);
+    for (let i = 0; i < 20; i += 1) overlay.update(DT);
+    expect(r.robot.strokes).toBe(5);
+    expect(document.querySelector('#ascent .notice')?.textContent).toMatch(/Energy extracted/);
   });
 
   it('greys out one pip per swim stroke, and says so when the strokes run out', () => {

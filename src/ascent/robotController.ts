@@ -11,6 +11,8 @@
  *   count once, so a double tap never wastes a stroke.
  * - Sink: with no stroke, the water's weak pull draws the robot slowly
  *   down to a low top speed. Holding Space does nothing extra.
+ * - Aim: while aiming the extractor the robot sinks extra slowly, never
+ *   stopping, and drifts at a fraction of its speed, so a shot must lead.
  */
 import { gameConfig } from '../config/gameConfig';
 import type { Widen } from '../config/widen';
@@ -22,6 +24,8 @@ export interface RobotInput {
   readonly move: number;
   /** Is the Space key held? Taps are found by comparing steps. */
   readonly jump: boolean;
+  /** Aiming the extractor: sink extra slowly and drift slowly (the fight). */
+  readonly aiming?: boolean;
 }
 
 export type RobotEvent =
@@ -102,14 +106,23 @@ export class RobotController {
 
     const move = Math.max(-1, Math.min(1, input.move));
     if (move !== 0) this.facing = move > 0 ? 1 : -1;
+    const { fight } = cfg;
+    const aiming = input.aiming === true;
     const accel = this.grounded ? cfg.groundAccel : cfg.airAccel;
-    this.vx = approach(this.vx, move * cfg.runSpeed, accel * dt);
+    const speed = cfg.runSpeed * (aiming ? fight.aimMoveScale : 1);
+    this.vx = approach(this.vx, move * speed, accel * dt);
 
     if (pressed) this.onPress(events);
     if (this.buffer > 0 && this.coyote > 0) this.jump(events);
 
-    // The water's pull: slow to start, and capped at a gentle sink.
-    this.vy = Math.max(this.vy - cfg.gravity * dt, -cfg.sinkSpeed);
+    // The water's pull: slow to start, and capped at a gentle sink (gentler
+    // still while aiming; a faster sink eases down to it, not stopping dead).
+    const sinkCap = aiming ? fight.aimSinkSpeed : cfg.sinkSpeed;
+    if (this.vy < -sinkCap) {
+      this.vy += (-sinkCap - this.vy) * Math.min(1, fight.aimSettleRate * dt);
+    } else {
+      this.vy = Math.max(this.vy - cfg.gravity * dt, -sinkCap);
+    }
 
     const result = moveBody(this.level, this.body, this.vx * dt, this.vy * dt);
     if (result.hitWall) this.vx = 0;
@@ -127,6 +140,25 @@ export class RobotController {
       this.airPeak = Math.max(this.airPeak, this.feet);
     }
     return events;
+  }
+
+  /** Knocked by something (an enemy bump): thrown off whatever it stood on. */
+  knock(vx: number, vy: number): void {
+    this.vx = vx;
+    this.vy = vy;
+    this.grounded = false;
+    this.coyote = 0;
+  }
+
+  /** Lose a stroke to a bump (none to lose is fine). */
+  spendStroke(): void {
+    this.strokes = Math.max(0, this.strokes - 1);
+  }
+
+  /** A full charge at once: the reward for extracting an enemy's energy. */
+  refillAll(): void {
+    this.strokes = this.cfg.swim.strokes;
+    this.refill = 0;
   }
 
   /** A tap of Space: jump if standing (or just stepped off), else swim. */

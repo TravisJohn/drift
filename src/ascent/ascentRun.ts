@@ -8,6 +8,10 @@
  * most the climb since that checkpoint. `recall()` does the same on
  * request: the way out if the player is ever stuck.
  *
+ * The fight: enemies patrol (ascent/enemies.ts) and the robot's energy
+ * extractor (ascent/extractor.ts) fires while aiming. A hit destroys the
+ * enemy and refills every stroke.
+ *
  * Pure TypeScript: `step(dt, input)` advances one fixed step and returns
  * what happened, so the overlay, sounds and ship AI can react without the
  * rules knowing about them (the VesperRun pattern).
@@ -21,12 +25,26 @@ import {
   type RobotInput,
   RobotController,
 } from './robotController';
+import { type EnemyEvent, EnemyField } from './enemies';
+import { Extractor, type ExtractorEvent, aimDirection } from './extractor';
 import { coveredCells } from './tilePhysics';
 
 export type AscentMode = 'climbing' | 'surfaced';
 
+/** One step of the player's intent: movement, plus aiming and firing. */
+export interface AscentInput extends RobotInput {
+  /** Where the extractor points, in level coordinates (only while aiming). */
+  readonly aim?: { readonly x: number; readonly y: number } | null;
+  /** Fire the extractor this step (only acts while aiming). */
+  readonly fire?: boolean;
+}
+
 export type AscentEvent =
   | RobotEvent
+  | EnemyEvent
+  | ExtractorEvent
+  /** A hit drained an enemy: every stroke is back. */
+  | { readonly type: 'extracted'; readonly enemy: number }
   /** A landing far enough below the jump's peak to count as a fall. */
   | { readonly type: 'fell'; readonly tiles: number }
   | { readonly type: 'checkpoint'; readonly index: number }
@@ -53,6 +71,8 @@ export class AscentRun {
   /** Highest feet height reached, in tiles. */
   best: number;
   readonly robot: RobotController;
+  readonly enemies: EnemyField;
+  readonly extractor: Extractor;
   private current: Checkpoint;
   private readonly markers = new Map<string, Checkpoint>();
 
@@ -70,6 +90,8 @@ export class AscentRun {
     this.current = first;
     const start = standingSpot(level, level.start);
     this.robot = new RobotController(level, start.x, start.y, cfg);
+    this.enemies = new EnemyField(level, cfg.fight);
+    this.extractor = new Extractor(level, cfg.fight);
     this.best = start.y;
   }
 
@@ -83,10 +105,29 @@ export class AscentRun {
     return Math.max(0, this.level.height - this.robot.feet);
   }
 
-  step(dt: number, input: RobotInput): AscentEvent[] {
+  /** The extractor's direction while aiming (unit vector), or null. */
+  aimFor(input: AscentInput): { x: number; y: number } | null {
+    if (!input.aim) return null;
+    const { body } = this.robot;
+    return aimDirection(body.x, body.y, input.aim.x, input.aim.y);
+  }
+
+  step(dt: number, input: AscentInput): AscentEvent[] {
     if (this.mode !== 'climbing') return [];
     this.time += dt;
-    const events: AscentEvent[] = this.robot.step(dt, input);
+    const aim = this.aimFor(input);
+    const events: AscentEvent[] = this.robot.step(dt, { ...input, aiming: input.aim != null });
+    events.push(...this.enemies.step(dt, this.robot));
+    if (input.fire && aim) {
+      events.push(...this.extractor.fire(this.robot.body.x, this.robot.body.y, aim.x, aim.y));
+    }
+    for (const event of this.extractor.step(dt, this.enemies)) {
+      events.push(event);
+      if (event.type === 'hit') {
+        this.robot.refillAll();
+        events.push({ type: 'extracted', enemy: event.enemy });
+      }
+    }
     for (const event of [...events]) {
       if (event.type === 'landed' && event.drop >= this.cfg.fallReportTiles) {
         events.push({ type: 'fell', tiles: event.drop });
@@ -127,5 +168,6 @@ export class AscentRun {
   private returnToCheckpoint(): void {
     const spot = standingSpot(this.level, this.current);
     this.robot.placeAt(spot.x, spot.y);
+    this.extractor.cancel();
   }
 }

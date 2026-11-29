@@ -204,3 +204,72 @@ describe('RobotController - swim strokes', () => {
     expect(landed?.type === 'landed' && landed.drop).toBeGreaterThan(10);
   });
 });
+
+describe('RobotController - aiming the extractor', () => {
+  const fight = cfg.fight;
+  const AIM: RobotInput = { move: 0, jump: false, aiming: true };
+
+  it('sinks extra slowly while aiming, but never comes to a stop', () => {
+    const robot = inWater(25);
+    hold(robot, AIM, 120);
+    expect(robot.vy).toBeCloseTo(-fight.aimSinkSpeed, 6);
+    expect(robot.feet).toBeLessThan(25);
+  });
+
+  it('eases a normal sink down to the aiming sink instead of stopping dead', () => {
+    const robot = inWater(25);
+    hold(robot, IDLE, 120); // full sinking speed
+    robot.step(DT, AIM);
+    expect(robot.vy).toBeLessThan(-fight.aimSinkSpeed);
+    expect(robot.vy).toBeGreaterThan(-cfg.sinkSpeed);
+    hold(robot, AIM, 60);
+    expect(robot.vy).toBeCloseTo(-fight.aimSinkSpeed, 3);
+  });
+
+  it('drifts sideways at only a share of run speed while aiming', () => {
+    const robot = standing();
+    hold(robot, { move: 1, jump: false, aiming: true }, 60);
+    expect(robot.vx).toBeCloseTo(cfg.runSpeed * fight.aimMoveScale, 9);
+  });
+
+  it('still swims on a tap while aiming', () => {
+    const robot = inWater(25);
+    robot.step(DT, AIM);
+    robot.step(DT, { move: 0, jump: true, aiming: true });
+    expect(robot.vy).toBeGreaterThan(0);
+    expect(robot.strokes).toBe(cfg.swim.strokes - 1);
+  });
+
+  it('sinks slower than before in general: at most 1.5 tiles a second', () => {
+    expect(cfg.sinkSpeed).toBeLessThanOrEqual(1.5);
+    expect(fight.aimSinkSpeed).toBeLessThan(cfg.sinkSpeed);
+    expect(fight.aimSinkSpeed).toBeGreaterThan(0);
+  });
+});
+
+describe('RobotController - knocks, lost strokes, refills', () => {
+  it('is thrown off a platform by a knock', () => {
+    const robot = standing();
+    robot.knock(-5, 3);
+    robot.step(DT, IDLE);
+    expect(robot.grounded).toBe(false);
+    expect(robot.body.x).toBeLessThan(10.5);
+    expect(robot.vy).toBeGreaterThan(0);
+  });
+
+  it('loses one stroke at a time, never below zero', () => {
+    const robot = standing();
+    robot.spendStroke();
+    expect(robot.strokes).toBe(cfg.swim.strokes - 1);
+    robot.strokes = 0;
+    robot.spendStroke();
+    expect(robot.strokes).toBe(0);
+  });
+
+  it('refills every stroke at once, even in open water', () => {
+    const robot = inWater(25);
+    robot.strokes = 0;
+    robot.refillAll();
+    expect(robot.strokes).toBe(cfg.swim.strokes);
+  });
+});

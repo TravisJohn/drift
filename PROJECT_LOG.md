@@ -1801,3 +1801,51 @@ find the next place to land.
   not open in a window), so the page's game loop did not run. Covered by
   the controller, overlay and level-bot tests; the feel is for the author's
   next playtest.
+
+### 2026-11-30 - The fight: energy extractor and enemy robots (decided)
+
+**Why:** the author likes the swimming and wants a fight built into it,
+shown with a screenshot of a diver aiming with an arc and arrow (mood only).
+Hitting an enemy refills the robot's strokes, so fighting fuels the climb.
+
+Decided with the author (PRD section 11, Fight):
+- Hold right mouse to aim; left click fires. Aiming sinks the robot extra
+  slowly (0.5 tiles/s), never to a stop, so the aim has to lead.
+- A travelling bolt (flight time, limited range, short cooldown, one at a
+  time), stopped by rock.
+- Enemies patrol; a bump knocks the robot back and costs a stroke, with a
+  moment of safety after. No deaths.
+- A destroyed enemy respawns about 12 s later once the robot is well away.
+- General sinking slowed from 2.4 to 1.5 tiles/s.
+
+### 2026-11-30 - The fight is built (branch experiment/hadal-ascent)
+
+- `ascent/enemies.ts`: enemies patrol left and right of their R cell up to
+  3 tiles, turning at rock. A bump knocks the robot away (5 across, 3 up),
+  costs a stroke and gives 1 s of safety (the robot blinks). Destroyed
+  enemies return home after 12 s, once the robot is at least 8 tiles away.
+- `ascent/extractor.ts`: the bolt flies at 18 tiles/s for up to 9 tiles,
+  one at a time, 0.6 s cooldown, hit-tested every 0.1 tile so it cannot
+  skip an enemy. Rock stops it; ledges do not. It does not inherit the
+  robot's motion, so shots must lead (tested: aiming straight at a moving
+  enemy from afar misses).
+- `ascent/ascentRun.ts`: a hit destroys the enemy and refills every stroke
+  ("Energy extracted - strokes refilled"). A winch back drops a bolt in flight.
+- `ascent/robotController.ts`: sinking slowed to 1.5 tiles/s; while aiming
+  0.5 tiles/s (a faster sink eases down to it) and drift at 40% speed.
+  Strokes still work while aiming.
+- `ui/ascentOverlay.ts`: hold right mouse to aim at the pointer, left click
+  to fire. Mouse events rather than pointer events, because a left click
+  while right is held is a chorded press that fires no pointerdown. The
+  overlay now takes the mouse (crosshair cursor) and blocks the browser
+  menu, so a right-drag never turns the ship camera underneath. Clicks are
+  latched like taps. Pause and focus loss stop aiming.
+- `ascent/fightVisuals.ts`: grey-box enemies (red eye facing their way),
+  the bolt, the aim arc and arrow, and hit or spark bursts. All built once.
+- Level: eight enemies (R) at the hard gaps, in the shaft and near the
+  surface, each with at least 2 tiles to patrol and more than 4 tiles from
+  any checkpoint (tested). The level bot still climbs without fighting.
+- Tests: 914 pass. Lint and build pass. Not checked live: the preview
+  pane's page was not animating (the app window was not in view), so the
+  feel of aiming and fighting is for the author's playtest. The page loads
+  with no console errors.

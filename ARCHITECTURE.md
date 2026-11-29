@@ -321,6 +321,9 @@ it, and like `combat/` and `salvage/` nothing else touches its rules.
 | `ascent/tilePhysics.ts` | Box-vs-tile collision, one axis at a time; ground and ceiling contact (pure) |
 | `ascent/robotController.ts` | Run, jump (coyote time, jump buffer), swim strokes, slow sink (pure) |
 | `ascent/ascentRun.ts` | `step(dt, input)` returns events: jumped, landed, checkpoint, fell, surfaced (pure) |
+| `ascent/enemies.ts` | Enemy patrols from R cells, bumps (knockback, a stroke lost, a moment of safety), respawn away from the robot (pure) |
+| `ascent/extractor.ts` | Aim direction, the travelling bolt, hits on enemies, rock stops it (pure) |
+| `ascent/fightVisuals.ts` | Enemies, bolt, aim arc and arrow, hit bursts: built once, moved per frame |
 | `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
 | `ascent/robotModel.ts` | The diving robot's blocky geometry and pose (A3) |
 | `ascent/ascentScene.ts` | Merged tiles with baked shading, depth fog, one headlamp, marine snow (A3) |

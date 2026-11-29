@@ -58,7 +58,7 @@ describe('AscentRun', () => {
     run(1, r); // checkpoint 1, feet at 6
     r.robot.placeAt(3.5, 6.5); // over open water, left of the shelf
     r.robot.grounded = false;
-    const events = run(120, r);
+    const events = run(400, r); // underwater sinking is slow
     expect(events).toContainEqual({ type: 'caught', checkpoint: 1 });
     expect(r.robot.body.x).toBe(7.5);
     expect(r.robot.feet).toBeCloseTo(6, 6);
@@ -68,7 +68,7 @@ describe('AscentRun', () => {
     const r = new AscentRun(small);
     r.robot.placeAt(4.5, 2.9);
     r.robot.grounded = false;
-    const events = run(60, r);
+    const events = run(300, r); // underwater sinking is slow
     expect(events.some((e) => e.type === 'caught')).toBe(false);
     expect(r.robot.grounded).toBe(true);
   });
@@ -130,5 +130,81 @@ describe('AscentRun', () => {
     const r = new AscentRun(getHadalLevel());
     expect(r.checkpoint.index).toBe(0);
     expect(r.level.checkpoints.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('AscentRun - the fight', () => {
+  // A still enemy at (8.5, 6.5) above open water, to the right of the start.
+  const arena = parseAscentLevel([
+    'EEEEEEEEEEEE', // 10
+    '............', // 9
+    '............', // 8
+    '............', // 7
+    '........R...', // 6
+    '............', // 5
+    '............', // 4
+    '............', // 3
+    '............', // 2
+    '.S..........', // 1
+    '############', // 0
+  ]);
+  const still = {
+    ...gameConfig.ascent,
+    fight: {
+      ...gameConfig.ascent.fight,
+      enemy: { ...gameConfig.ascent.fight.enemy, speed: 0 },
+    },
+  };
+
+  function arenaRun(): AscentRun {
+    return new AscentRun(arena, still);
+  }
+
+  it('refills every stroke when the extractor drains an enemy', () => {
+    const r = arenaRun();
+    r.robot.placeAt(3.5, 6.08); // level with the enemy's centre
+    r.robot.strokes = 0;
+    const aim = { x: 8.5, y: 6.5 };
+    const events = [
+      ...r.step(DT, { move: 0, jump: false, aim, fire: true }),
+      ...run(40, r, { move: 0, jump: false, aim } as RobotInput),
+    ];
+    expect(events.map((e) => e.type)).toEqual(
+      expect.arrayContaining(['fired', 'hit', 'extracted']),
+    );
+    expect(r.robot.strokes).toBe(gameConfig.ascent.swim.strokes);
+    expect(r.enemies.enemies[0]?.alive).toBe(false);
+  });
+
+  it('does not fire without aiming', () => {
+    const r = arenaRun();
+    const events = r.step(DT, { move: 0, jump: false, aim: null, fire: true });
+    expect(events.some((e) => e.type === 'fired')).toBe(false);
+    expect(r.extractor.bolt).toBeNull();
+  });
+
+  it('sinks extra slowly while aiming', () => {
+    const r = arenaRun();
+    r.robot.placeAt(3.5, 8);
+    r.robot.grounded = false;
+    run(120, r, { move: 0, jump: false, aim: { x: 0, y: 0 } } as RobotInput);
+    expect(r.robot.vy).toBeCloseTo(-gameConfig.ascent.fight.aimSinkSpeed, 3);
+  });
+
+  it('bumps: knocked away and a stroke lost', () => {
+    const r = arenaRun();
+    r.robot.placeAt(9.2, 6.08);
+    r.robot.grounded = false;
+    const events = r.step(DT, { move: 0, jump: false });
+    expect(events).toContainEqual({ type: 'bumped', enemy: 0 });
+    expect(r.robot.strokes).toBe(gameConfig.ascent.swim.strokes - 1);
+  });
+
+  it('drops a bolt in flight when the robot is winched back', () => {
+    const r = arenaRun();
+    r.step(DT, { move: 0, jump: false, aim: { x: 11, y: 1.4 }, fire: true });
+    expect(r.extractor.bolt).not.toBeNull();
+    r.recall();
+    expect(r.extractor.bolt).toBeNull();
   });
 });

@@ -42,6 +42,16 @@ export class AscentCamera {
     return { halfWidth: halfHeight * aspect, halfHeight };
   }
 
+  /**
+   * The level point under a screen position, given in normalised device
+   * coordinates (-1..1, y up). The camera looks straight at the play plane,
+   * so this is a plain scale and offset.
+   */
+  screenToWorld(ndcX: number, ndcY: number, aspect: number): { x: number; y: number } {
+    const { halfWidth, halfHeight } = this.halfView(aspect);
+    return { x: this.x + ndcX * halfWidth, y: this.y + ndcY * halfHeight };
+  }
+
   /** Jump straight to the target (a new run, or a winch back to a checkpoint). */
   snap(target: CameraTarget, aspect: number): void {
     this.ahead = target.facing * this.cfg.lookAhead;

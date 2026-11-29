@@ -50,3 +50,15 @@ describe('AscentCamera', () => {
     expect(cam.y - halfHeight).toBeGreaterThanOrEqual(-1.5 - 1e-9);
   });
 });
+
+describe('AscentCamera.screenToWorld', () => {
+  it('maps the screen centre to the camera point and the edges to the visible half-view', () => {
+    const cam = new AscentCamera(WIDE, { x: 20, y: 30, facing: 1 });
+    const aspect = 16 / 9;
+    const { halfWidth, halfHeight } = cam.halfView(aspect);
+    expect(cam.screenToWorld(0, 0, aspect)).toEqual({ x: cam.x, y: cam.y });
+    const corner = cam.screenToWorld(1, -1, aspect);
+    expect(corner.x).toBeCloseTo(cam.x + halfWidth, 9);
+    expect(corner.y).toBeCloseTo(cam.y - halfHeight, 9);
+  });
+});

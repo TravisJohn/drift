@@ -15,6 +15,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { standingSpot } from '../../src/ascent/ascentLevel';
+import { patrolSpan } from '../../src/ascent/enemies';
 import { getHadalLevel } from '../../src/ascent/ascentRun';
 import { type AscentTuning, RobotController } from '../../src/ascent/robotController';
 import { coveredCells } from '../../src/ascent/tilePhysics';
@@ -140,4 +141,34 @@ describe('Hadal climb (content/hadalLevel.ts)', () => {
     // Short charges still get the robot off the sea floor, onto the first block.
     expect([...reached].some((spot) => spot.endsWith(',7'))).toBe(true);
   }, 120_000);
+});
+
+describe('Hadal climb enemies', () => {
+  const { radius, patrolTiles } = gameConfig.ascent.fight.enemy;
+
+  it('has the planned eight enemy robots', () => {
+    expect(level.enemies).toHaveLength(8);
+  });
+
+  it('gives every enemy room to patrol, in open water', () => {
+    for (const home of level.enemies) {
+      const { minX, maxX } = patrolSpan(level, home, patrolTiles, radius);
+      expect(maxX - minX, `enemy at row ${home.row}`).toBeGreaterThanOrEqual(2);
+      for (let x = Math.floor(minX - radius); x <= Math.floor(maxX + radius - 1e-9); x += 1) {
+        expect(level.tileAt(x, home.row), `enemy at row ${home.row}, col ${x}`).not.toBe('rock');
+      }
+    }
+  });
+
+  it('keeps enemies away from checkpoints, so arriving at one is never a bump', () => {
+    for (const home of level.enemies) {
+      for (const point of level.checkpoints) {
+        const distance = Math.hypot(home.col - point.col, home.row - point.row);
+        expect(
+          distance,
+          `enemy ${home.row},${home.col} near checkpoint ${point.index}`,
+        ).toBeGreaterThan(4);
+      }
+    }
+  });
 });
