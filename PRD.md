@@ -166,3 +166,34 @@ reusing what we can from STARFALL (an earlier cockpit shooter prototype).
   carries into the 3D ship, upgrades, saved progress.
 - **Success:** the author finds a 5-minute fight fun, and leaving it puts
   them back on a calm ship with nothing broken.
+
+## 11. Addition: Hadal ascent, an underwater climbing away mission (2026-11-29)
+
+**Author request:** an isolated platforming game: a robot deployed on a dark,
+deep-ocean planet that jumps and floats, climbing from the bottom to the top.
+The author showed a screenshot of an existing underwater game for mood only;
+the art, characters and HUD here are our own.
+
+- **Story hook (author's choice):** a new destination, **Hadal**, a dark ocean
+  world. Docked there, the Tactical tab offers "Away mission - Hadal ascent",
+  like Vesper. The ship lowers a diving robot to the sea floor to recover a
+  lost survey probe; the robot must climb back to the surface pickup. The
+  player steers it through its camera feed. It is a separate diving unit,
+  not DRIFT's hover drone.
+- **Play:** A/D move, Space jumps, holding Space while falling floats (slows
+  the fall, allows sideways drift) and drains a battery that recharges while
+  standing on a ledge. Falling only costs height; there is no death.
+  Checkpoints hold progress. Reaching the surface completes the mission.
+  Esc pauses; from the pause, Q returns to the ship.
+- **Look (author's choice: 2.5D blocky):** blocky 3D seen from the side,
+  play on one plane. Near-black at the bottom where the robot's headlamp is
+  the main light, bluer and brighter toward the surface; marine snow; coral
+  and rock layers behind the play plane.
+- **Levels (author's choice):** one handcrafted climb with checkpoints,
+  stored as data.
+- **Out of scope for v1:** enemies, weapons, inventory, hazards and
+  currents, more than one level, story beyond the start and end lines.
+- **Success:** the whole climb (about 3-5 minutes) is playable with no
+  soft-locks; 60 fps on the Intel P630 at minimum resolution; physics,
+  controller, level parsing and run rules are unit-tested; entering and
+  leaving restores the ship's sound and controls.

@@ -309,6 +309,44 @@ not paid for per frame - the target includes integrated graphics.
 
 ---
 
+## 6c. Hadal ascent (approved 2026-11-29, branch experiment/hadal-ascent)
+
+An underwater climbing away mission (PRD section 11). `src/ascent/` holds
+it, and like `combat/` and `salvage/` nothing else touches its rules.
+
+| File | Job |
+|---|---|
+| `content/hadalLevel.ts` | The climb as text rows: rock, ledges, start, checkpoints, surface exit |
+| `ascent/ascentLevel.ts` | Rows to a tile grid, plus validation (pure) |
+| `ascent/tilePhysics.ts` | Box-vs-tile collision, one axis at a time; ground and ceiling contact (pure) |
+| `ascent/robotController.ts` | Run, jump (coyote time, jump buffer), float, battery (pure) |
+| `ascent/ascentRun.ts` | `step(dt, input)` returns events: jumped, landed, checkpoint, fell, surfaced (pure) |
+| `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
+| `ascent/robotModel.ts` | The diving robot's blocky geometry and pose (A3) |
+| `ascent/ascentScene.ts` | Merged tiles with baked shading, depth fog, one headlamp, marine snow (A3) |
+| `ascent/ascentRenderer.ts` | Draws its own scene through the game's existing WebGLRenderer |
+| `ascent/ascentSounds.ts` | Synthesized effects; optional `music_hadal` folder (A4) |
+| `ui/ascentOverlay.ts` | Depth and battery HUD, pause, results; owns its keys while open |
+
+Coordinates: x right, y up, one unit per tile; the level's bottom row is
+y = 0. The robot is an axis-aligned box (its centre and half size).
+
+Decisions:
+- One renderer: the mission renders through the game's WebGLRenderer, not
+  a second GL context. While it is open the ship view is skipped, as for
+  Vesper and combat.
+- Save: the "Hadal surfaced" flag is optional in the checkpoint record, so
+  saves made before it still load (A2).
+- Wiring (A2): player mode `onAscent`; events `ascent:started` /
+  `ascent:ended`; destination `hadal` with an `ocean` body kind; Tactical
+  tab entry while docked there. Tuning in `gameConfig.ascent`.
+
+Milestones: A1 grey boxes (level, physics, controller, run, plain boxes,
+dev shortcut), A2 story wiring, A3 look (measured on the P630), A4 sound,
+HUD polish and playtest fixes.
+
+---
+
 ## 7. Build milestones (for Fable)
 
 Each milestone ends with: tests passing, a playable build, a PROJECT_LOG.md
