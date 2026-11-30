@@ -30,12 +30,20 @@ describe('RobotModel', () => {
     expect(model.leg(1).hip.position.y).toBeCloseTo(0.31, 10);
   });
 
+  it('brightens the visor while aiming (the pose lamp level)', () => {
+    const model = new RobotModel();
+    model.apply({ ...standing, lamp: 0.6 }, 1, 0);
+    const idle = model.visorColor.g;
+    model.apply({ ...standing, lamp: 1 }, 1, 0);
+    expect(model.visorColor.g).toBeGreaterThan(idle);
+  });
+
   it('is built from a small, fixed number of meshes (cheap on integrated graphics)', () => {
     const model = new RobotModel();
     let meshes = 0;
     model.root.traverse((o) => {
       if ((o as { isMesh?: boolean }).isMesh) meshes += 1;
     });
-    expect(meshes).toBeLessThanOrEqual(20);
+    expect(meshes).toBeLessThanOrEqual(30);
   });
 });

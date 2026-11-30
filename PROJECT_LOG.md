@@ -1967,3 +1967,22 @@ Decided with the author (PRD section 11, Fight):
 - Checked live at the floor, mid-shaft and near the surface. Not
   playtested by the author yet.
 - Tests: 15 new (sea-look rules, scene build, lamp, depth, snow pause), 952 in all.
+
+## 2026-11-30 - Hadal ascent: the robot made robotic
+
+- Author's request after B4: keep the frog-style hind legs, but make the
+  robot clearly a robot, not a frog. Author's choice of three body styles:
+  armoured mech.
+- `ascent/robotModel.ts` rebuilt: an angular gunmetal chassis with a belly
+  plate, top armour and a sloped front plate; a glowing cyan slit visor;
+  two shoulder lamp pods; an orange flank stripe and hip guards; the
+  thruster nozzle. Legs are machinery: an armoured thigh with a steel
+  hydraulic piston, a knee joint disc, a steel shin and a foot plate with
+  two orange claws. The pose rules (robotPose.ts) are unchanged.
+- Seen side-on, a visor or lens lying flat on the front shows only as a
+  sliver, so the visor and lamp lenses wrap round the sides as glowing
+  slots. The first colours were too dark to read deep down; the armour
+  was lightened and given a faint glow of its own.
+- Measured on the Intel P630, 1024x768, shown vs hidden over eight swaps:
+  about 0.24 ms a frame. 28 meshes (the model test allows 30).
+- Tests: 1 new (the visor brightens while aiming), 953 in all.

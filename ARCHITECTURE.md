@@ -326,7 +326,7 @@ it, and like `combat/` and `salvage/` nothing else touches its rules.
 | `ascent/fightVisuals.ts` | Enemies, bolt, aim arc and arrow, hit bursts: built once, moved per frame |
 | `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
 | `ascent/robotPose.ts` | `RobotAnimator`: the frog-bot's leg and body pose from what the robot does (stand, hop, leap, kick, sink, land) (pure) |
-| `ascent/robotModel.ts` | The frog-legged robot as about fifteen small meshes, posed each frame from a `RobotPose` |
+| `ascent/robotModel.ts` | The armoured mech with frog-style hind legs, 28 small meshes, posed each frame from a `RobotPose` |
 | `ascent/seaLook.ts` | Depth rules for the look: water colour and daylight by depth, per-tile shade, exposed tops, marine snow drift (pure) |
 | `ascent/ascentScene.ts` | The world, built once: instanced rock and platforms with baked shade, sediment tops, glowing platform strips, an unlit backdrop, marine snow, daylight and the robot's headlamp |
 | `ascent/ascentRenderer.ts` | Draws its own scene through the game's existing WebGLRenderer |
