@@ -804,6 +804,32 @@ export const gameConfig = {
       followRate: 4,
       lookAheadRate: 2,
     },
+    /**
+     * The dark-sea look (B4): near-black at the floor where the robot's
+     * headlamp is the main light, bluer and brighter toward the surface.
+     */
+    look: {
+      /** Water colour at the floor, halfway up, and at the surface. */
+      water: { deep: 0x010508, mid: 0x061d30, shallow: 0x1b6f8e },
+      /** Daylight from above as a share of full, at the floor and the surface. */
+      ambientDeep: 0.14,
+      ambientShallow: 1,
+      /** The robot's eye-lamp beam: candela, reach in tiles, cone, aim below level. */
+      headlamp: {
+        color: 0xfff1c4,
+        intensity: 45,
+        range: 12,
+        angle: 0.62,
+        penumbra: 0.6,
+        tilt: -0.28,
+      },
+      /** Marine snow: flakes, fall speed range (tiles/s), sideways sway, size. */
+      snow: { count: 500, fallMin: 0.12, fallMax: 0.4, sway: 0.25, size: 0.07 },
+      /** The box of water around the camera that the snow fills (tiles). */
+      snowBox: { width: 38, height: 26, near: 4, far: -7 },
+      /** Dim rock columns behind the play plane: depth and spacing. */
+      backdrop: { z: -10, spacing: 1.7 },
+    },
   },
 
   /** Debug flags, toggled via Vite env (`VITE_DEBUG=true npm run dev`). */

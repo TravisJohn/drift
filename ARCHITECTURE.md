@@ -327,7 +327,8 @@ it, and like `combat/` and `salvage/` nothing else touches its rules.
 | `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
 | `ascent/robotPose.ts` | `RobotAnimator`: the frog-bot's leg and body pose from what the robot does (stand, hop, leap, kick, sink, land) (pure) |
 | `ascent/robotModel.ts` | The frog-legged robot as about fifteen small meshes, posed each frame from a `RobotPose` |
-| `ascent/ascentScene.ts` | Merged tiles with baked shading, depth fog, one headlamp, marine snow (A3) |
+| `ascent/seaLook.ts` | Depth rules for the look: water colour and daylight by depth, per-tile shade, exposed tops, marine snow drift (pure) |
+| `ascent/ascentScene.ts` | The world, built once: instanced rock and platforms with baked shade, sediment tops, glowing platform strips, an unlit backdrop, marine snow, daylight and the robot's headlamp |
 | `ascent/ascentRenderer.ts` | Draws its own scene through the game's existing WebGLRenderer |
 | `ascent/ascentSounds.ts` | Synthesized effects; optional `music_hadal` folder (A4) |
 | `ui/ascentOverlay.ts` | Depth and battery HUD, pause, results; owns its keys while open |
@@ -347,7 +348,10 @@ Decisions:
 
 Milestones: A1 grey boxes (level, physics, controller, run, plain boxes,
 dev shortcut), A2 story wiring, A3 look (measured on the P630), A4 sound,
-HUD polish and playtest fixes.
+HUD polish and playtest fixes. After the fight was added, a playtest pass
+(2026-11-30) did B1 solid platforms, B2 the taller branching map, B3 the
+frog-bot and B4 the dark sea, which together are most of A3. A2 and A4
+remain.
 
 ---
 

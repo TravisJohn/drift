@@ -44,8 +44,10 @@ export class RobotModel {
   private readonly nozzleMaterial = new THREE.MeshBasicMaterial({ color: NOZZLE_IDLE.clone() });
 
   constructor() {
-    const hull = new THREE.MeshLambertMaterial({ color: HULL_COLOR });
-    const accent = new THREE.MeshLambertMaterial({ color: ACCENT_COLOR });
+    // A faint glow of their own keeps the hull and legs readable deep down,
+    // where the robot's own lamp points away from it.
+    const hull = new THREE.MeshLambertMaterial({ color: HULL_COLOR, emissive: 0x0d3a2c });
+    const accent = new THREE.MeshLambertMaterial({ color: ACCENT_COLOR, emissive: 0x1a3d30 });
     const trim = new THREE.MeshLambertMaterial({ color: TRIM_COLOR });
     const joint = new THREE.MeshLambertMaterial({ color: JOINT_COLOR });
 

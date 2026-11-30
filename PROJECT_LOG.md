@@ -1936,3 +1936,34 @@ Decided with the author (PRD section 11, Fight):
   a frame, which is noise. 21 draw calls for the whole climb.
 - Tests: 17 new, 937 in all (pose rules, model joints and turning, a stroke's kick
   reaching the drawer). Not playtested by the author yet.
+
+## 2026-11-30 - Hadal ascent B4: the dark sea
+
+- `ascent/seaLook.ts` (pure): water colour by depth (near-black at the
+  floor, deep blue halfway, sea-green blue at the surface), daylight from
+  0.14 at the floor to full at the surface, a steady per-tile shade, the
+  tiles with open water above, and `MarineSnow` (500 flakes drifting
+  down and swaying, wrapped around the camera so the water is always
+  full). Tuning in `gameConfig.ascent.look`.
+- `ascent/ascentScene.ts`: the world moved out of the renderer and rebuilt:
+  rock and platforms with baked per-tile shade, pale sediment on exposed
+  rock tops, dim amber glow strips on platform tops (unlit, so the next
+  landing shows in the dark), an unlit backdrop of rock columns far back
+  in the fog, the snow as one points mesh, daylight that grows with depth,
+  and the robot's headlamp: a spot light at its eyes, set a little toward
+  the camera so it lights the faces the camera sees, pointing ahead and
+  slightly down the way the robot faces. The renderer is now camera,
+  robot, fight and the shared clear colour.
+- The frog-bot's hull and legs got a faint glow of their own: deep down
+  the lamp points away from the robot and it disappeared.
+- Found and fixed while looking: the water palette was set as linear
+  colour from sRGB hex, which turned the floor teal; it is read as sRGB.
+  The first darkness hid the platforms, hence the glow strips and a
+  higher floor daylight (0.07 to 0.14).
+- Measured on the Intel P630, 1024x768 at pixel ratio 1, the whole look
+  switched on and off 12 times in one page: median 4.9 ms a frame with
+  it, 3.65 ms without. The lit backdrop alone had cost about 1.9 ms
+  (overdraw, lit per pixel); unlit it is about 0.3 ms. 24 draw calls.
+- Checked live at the floor, mid-shaft and near the surface. Not
+  playtested by the author yet.
+- Tests: 16 new (sea-look rules, scene build, lamp, depth, snow pause), 952 in all.

@@ -224,6 +224,7 @@ export class AscentOverlay {
       pose: mixPose(this.previousLook, this.animator.pose, a),
       thrust: thrustGlow(run.robot.sinceStroke),
       checkpoint: run.checkpoint.index,
+      time: run.time,
       cameraX: mix(this.previous.camX, now.camX),
       cameraY: mix(this.previous.camY, now.camY),
       blink: run.enemies.safe && Math.floor(run.time * BLINK_HZ) % 2 === 0,
