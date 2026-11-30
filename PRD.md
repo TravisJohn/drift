@@ -197,7 +197,12 @@ the art, characters and HUD here are our own.
   the main light, bluer and brighter toward the surface; marine snow; coral
   and rock layers behind the play plane.
 - **Levels (author's choice):** one handcrafted climb with checkpoints,
-  stored as data.
+  stored as data. Redesigned 2026-11-30 at the author's request to be more
+  complex: 220 rows in five zones (floor caverns, vent maze, shaft, ridge,
+  toward the light), 7 checkpoints, 17 enemies, and two forks where a
+  risky short way (one hop that takes the whole charge) sits beside a safe
+  way that a four-stroke charge manages. Every branch leads on and no spot
+  is a trap (tested).
 - **Fight (added 2026-11-30, author's request):** hold right mouse to aim
   an energy extractor: the robot sinks extra slowly (never stops) and an arc
   with an arrow points at the mouse; left click fires a travelling bolt, so

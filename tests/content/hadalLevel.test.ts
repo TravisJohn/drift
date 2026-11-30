@@ -7,8 +7,9 @@
  * or at a steady quick rhythm), steering left or right from a few
  * different moments, for a short push or the whole way. It records where
  * each lands. A breadth-first search over those landings answers: can the
- * surface be reached, is every checkpoint on the way, and does the climb
- * really ask for the strokes?
+ * surface be reached, is every checkpoint on the way, does every branch of
+ * every fork lead on to the surface, is there no spot the climb can get
+ * stuck in, and does the climb really ask for the strokes?
  *
  * The bot is not exhaustive: a pass proves a route exists, a fail means
  * the bot found none (check the layout by hand before loosening a rule).
@@ -92,29 +93,94 @@ function simulate(from: Spot, move: Move, cfg: AscentTuning): Landing | null {
   return null;
 }
 
-function explore(cfg: AscentTuning): { reached: Set<string>; surfaced: boolean } {
+interface Exploration {
+  /** Every spot the bot stood on. */
+  readonly reached: Set<string>;
+  readonly surfaced: boolean;
+  /** Spots from which the bot found a way on to the surface. */
+  readonly finishing: Set<string>;
+}
+
+const SURFACE = 'surface';
+
+/** Explore every spot reachable from the start, then walk back from the surface. */
+function explore(cfg: AscentTuning): Exploration {
   const start = standingSpot(level, level.start);
   const first: Spot = { col: Math.floor(start.x), row: start.y };
   const reached = new Set([key(first)]);
+  // Landings reach a spot from these spots (the graph reversed).
+  const from = new Map<string, Set<string>>();
+  const link = (source: string, target: string): void => {
+    const sources = from.get(target) ?? new Set<string>();
+    sources.add(source);
+    from.set(target, sources);
+  };
   const queue: Spot[] = [first];
-  let surfaced = false;
-  while (queue.length > 0 && !surfaced) {
+  while (queue.length > 0) {
     const spot = queue.shift() as Spot;
     for (const move of MOVES) {
       const landing = simulate(spot, move, cfg);
       if (landing === null) continue;
-      if (landing === 'surface') {
-        surfaced = true;
-        continue;
-      }
-      if (!reached.has(key(landing))) {
-        reached.add(key(landing));
+      const target = landing === 'surface' ? SURFACE : key(landing);
+      link(key(spot), target);
+      if (landing !== 'surface' && !reached.has(target)) {
+        reached.add(target);
         queue.push(landing);
       }
     }
   }
-  return { reached, surfaced };
+  const finishing = new Set<string>();
+  const back = [SURFACE];
+  while (back.length > 0) {
+    const target = back.pop() as string;
+    for (const source of from.get(target) ?? []) {
+      if (!finishing.has(source)) {
+        finishing.add(source);
+        back.push(source);
+      }
+    }
+  }
+  return { reached, surfaced: from.has(SURFACE), finishing };
 }
+
+/**
+ * One branch of a fork, named by a platform only that branch uses: the
+ * bot must stand on it and find a way on from it to the surface.
+ */
+interface Branch {
+  readonly name: string;
+  readonly row: number;
+  readonly cols: readonly [number, number];
+}
+
+const BRANCHES: readonly Branch[] = [
+  { name: 'floor caverns, safe left climb', row: 12, cols: [6, 10] },
+  { name: 'floor caverns, risky right climb', row: 17, cols: [17, 20] },
+  { name: 'ridge, short way up the middle', row: 152, cols: [12, 15] },
+  { name: 'ridge, long way by the left wall', row: 157, cols: [0, 2] },
+];
+
+/**
+ * The hop onto each risky branch, from the spot a player takes it from.
+ * Risky means it needs the whole charge (or an enemy drained on the way).
+ */
+const RISKY_HOPS: readonly { readonly from: Spot; readonly to: Branch }[] = [
+  { from: { col: 22, row: 6 }, to: BRANCHES[1] as Branch },
+  { from: { col: 23, row: 141 }, to: BRANCHES[2] as Branch },
+];
+
+/** Does any single move from `from` land on the branch's platform? */
+function hopLands(from: Spot, to: Branch, cfg: AscentTuning): boolean {
+  return MOVES.some((move) => {
+    const landing = simulate(from, move, cfg);
+    return landing !== null && landing !== 'surface' && onBranch(key(landing), to);
+  });
+}
+
+const onBranch = (spot: string, branch: Branch): boolean => {
+  const [col, row] = spot.split(',').map(Number) as [number, number];
+  return row === branch.row && col >= branch.cols[0] && col <= branch.cols[1];
+};
 
 /** The highest standing spot in a set of reached keys, as "col,row" (for failure messages). */
 function highest(reached: Set<string>): string {
@@ -133,27 +199,62 @@ describe('Hadal climb (content/hadalLevel.ts)', () => {
     expect([...rows].sort((a, b) => a - b)).toEqual(rows);
   });
 
+  let climb: Exploration | null = null;
+  /** The full-charge exploration, shared by the tests below (it is the slow part). */
+  const full = (): Exploration => (climb ??= explore(gameConfig.ascent));
+
   it('can be swum from the sea floor to the surface, passing every checkpoint', () => {
-    const { reached, surfaced } = explore(gameConfig.ascent);
+    const { reached, surfaced } = full();
     expect(surfaced, `stuck: the highest spot reached is ${highest(reached)}`).toBe(true);
     for (const point of level.checkpoints) {
       expect(reached.has(key(point)), `checkpoint ${point.index} not reached`).toBe(true);
     }
-  }, 120_000);
+  }, 240_000);
+
+  it('lets both branches of every fork be climbed, each leading on to the surface', () => {
+    const { reached, finishing } = full();
+    for (const branch of BRANCHES) {
+      const spots = [...reached].filter((spot) => onBranch(spot, branch));
+      expect(spots.length, `${branch.name}: never stood on`).toBeGreaterThan(0);
+      expect(
+        spots.some((spot) => finishing.has(spot)),
+        `${branch.name}: no way on to the surface`,
+      ).toBe(true);
+    }
+  }, 240_000);
+
+  it('has no spot the robot can stand on but never climb on from (no traps)', () => {
+    const { reached, finishing } = full();
+    const traps = [...reached].filter((spot) => !finishing.has(spot));
+    expect(traps).toEqual([]);
+  }, 240_000);
+
+  it('makes each risky branch a full-charge hop: five strokes make it, four do not', () => {
+    for (const { from, to } of RISKY_HOPS) {
+      expect(hopLands(from, to, gameConfig.ascent), `${to.name} on five strokes`).toBe(true);
+      expect(hopLands(from, to, withStrokes(4)), `${to.name} on four strokes`).toBe(false);
+    }
+  });
+
+  it('can still be finished on four strokes a charge, by the safe routes', () => {
+    const { reached, surfaced } = explore(withStrokes(4));
+    expect(surfaced, `stuck: the highest spot reached is ${highest(reached)}`).toBe(true);
+  }, 240_000);
 
   it('cannot be finished on two strokes a charge: the platforms must be found', () => {
     const { surfaced, reached } = explore(withStrokes(2));
     expect(surfaced).toBe(false);
-    // Short charges still get the robot off the sea floor, onto the first block.
-    expect([...reached].some((spot) => spot.endsWith(',7'))).toBe(true);
-  }, 120_000);
+    // Short charges still climb a fair way: past the floor caverns' overhang.
+    const rows = [...reached].map((spot) => Number(spot.split(',')[1]));
+    expect(Math.max(...rows)).toBeGreaterThan(36);
+  }, 240_000);
 });
 
 describe('Hadal climb enemies', () => {
   const { radius, patrolTiles } = gameConfig.ascent.fight.enemy;
 
-  it('has the planned eight enemy robots', () => {
-    expect(level.enemies).toHaveLength(8);
+  it('has the planned seventeen enemy robots', () => {
+    expect(level.enemies).toHaveLength(17);
   });
 
   it('gives every enemy room to patrol, in open water', () => {

@@ -1886,3 +1886,28 @@ Decided with the author (PRD section 11, Fight):
   passing through from above, below or the side. New tests for hitting a
   platform's underside and end, bolts stopping at a platform, patrols
   turning at one. The level bot now names its highest spot when stuck.
+
+## 2026-11-30 - Hadal ascent B2: the climb redesigned
+
+- `content/hadalLevel.ts`: a new map, 28 wide by 220 tall (was 24 by 111),
+  in five zones: floor caverns (a pillar splits a safe left climb from a
+  risky right one), vent maze (slabs with narrow chimneys, side pockets,
+  switchback shelves), the shaft (ten wide, staggered platforms, three
+  patrols), the ridge (a divider splits a short middle way through a
+  two-wide chimney from a long way by the left wall), and toward the light.
+  7 checkpoints, 17 enemies. Laid out with a throwaway builder script; the
+  rows file is the source of truth.
+- Risky means something, and it is tested: each risky branch starts with
+  an 11-row hop that a full five-stroke charge makes and a four-stroke
+  charge does not, while the safe routes finish the whole climb on four.
+  A first try had the risky gaps at 10 rows, and the bot climbed the lot on
+  three strokes; then 12 rows was out of reach even on five.
+- Level bot (`tests/content/hadalLevel.test.ts`) now explores everything
+  reachable (no early stop at the surface), keeps the landing graph, and
+  walks it back from the surface. New checks: both branches of each fork
+  are stood on and lead on to the surface; no reachable spot is a trap;
+  the risky hops need the whole charge; four strokes still finish; two do
+  not. 407 standing spots, all of them with a way on.
+- A map picture was sent to the author for review before B3.
+- Tests: 920 pass (the level file takes about 40 s: three full
+  explorations).
