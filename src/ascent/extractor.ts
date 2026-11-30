@@ -3,15 +3,15 @@
  * Pure TypeScript; `step` is one fixed step.
  *
  * A shot is a travelling bolt: it leaves the robot toward the aim point at
- * a fixed speed and flies straight until it hits an enemy, meets rock, or
+ * a fixed speed and flies straight until it hits an enemy, meets a solid
+ * tile (rock or platform), or
  * runs out of range. Only one bolt flies at a time, with a short cooldown
  * between shots. The bolt does not inherit the robot's motion, so while
  * the robot sinks and the enemy patrols, a good shot leads both.
  *
- * Ledges do not stop a bolt (they are thin and one-way); rock does.
  */
 import { gameConfig } from '../config/gameConfig';
-import type { AscentLevel } from './ascentLevel';
+import { type AscentLevel, isSolid } from './ascentLevel';
 import type { EnemyField } from './enemies';
 import type { AscentTuning } from './robotController';
 
@@ -96,7 +96,7 @@ export class Extractor {
         this.bolt = null;
         return [{ type: 'hit', enemy: hit, x: bolt.x, y: bolt.y }];
       }
-      if (this.level.tileAt(Math.floor(bolt.x), Math.floor(bolt.y)) === 'rock') {
+      if (isSolid(this.level.tileAt(Math.floor(bolt.x), Math.floor(bolt.y)))) {
         this.bolt = null;
         return [{ type: 'blocked', x: bolt.x, y: bolt.y }];
       }

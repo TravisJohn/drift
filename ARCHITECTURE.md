@@ -316,13 +316,13 @@ it, and like `combat/` and `salvage/` nothing else touches its rules.
 
 | File | Job |
 |---|---|
-| `content/hadalLevel.ts` | The climb as text rows: rock, ledges, start, checkpoints, surface exit |
+| `content/hadalLevel.ts` | The climb as text rows: rock, platforms (solid like rock), start, checkpoints, surface exit |
 | `ascent/ascentLevel.ts` | Rows to a tile grid, plus validation (pure) |
-| `ascent/tilePhysics.ts` | Box-vs-tile collision, one axis at a time; ground and ceiling contact (pure) |
+| `ascent/tilePhysics.ts` | Box-vs-tile collision, one axis at a time; ground and ceiling contact. Every solid tile (`isSolid`: rock and platforms) blocks every side (pure) |
 | `ascent/robotController.ts` | Run, jump (coyote time, jump buffer), swim strokes, slow sink (pure) |
 | `ascent/ascentRun.ts` | `step(dt, input)` returns events: jumped, landed, checkpoint, fell, surfaced (pure) |
 | `ascent/enemies.ts` | Enemy patrols from R cells, bumps (knockback, a stroke lost, a moment of safety), respawn away from the robot (pure) |
-| `ascent/extractor.ts` | Aim direction, the travelling bolt, hits on enemies, rock stops it (pure) |
+| `ascent/extractor.ts` | Aim direction, the travelling bolt, hits on enemies, solid tiles stop it (pure) |
 | `ascent/fightVisuals.ts` | Enemies, bolt, aim arc and arrow, hit bursts: built once, moved per frame |
 | `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
 | `ascent/robotModel.ts` | The diving robot's blocky geometry and pose (A3) |

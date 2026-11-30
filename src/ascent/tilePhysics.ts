@@ -8,10 +8,11 @@
  * under a quarter tile), which lets each axis test only the row or column
  * its leading edge has just entered.
  *
- * Rock blocks every side. A ledge blocks only a box coming down onto it
- * from above, so the robot can jump up through it and land on top.
+ * Every solid tile (rock and platforms alike, see isSolid) blocks every
+ * side: the box can stand on it, bump its head on it and walk into it,
+ * but never pass through it.
  */
-import type { AscentLevel } from './ascentLevel';
+import { type AscentLevel, isSolid } from './ascentLevel';
 
 export interface Body {
   /** Centre of the box. */
@@ -71,7 +72,7 @@ function moveX(level: AscentLevel, body: Body, dx: number): boolean {
       ? Math.floor(body.x + body.halfWidth - SKIN)
       : Math.floor(body.x - body.halfWidth + SKIN);
   for (let row = bottom; row <= top; row += 1) {
-    if (level.tileAt(col, row) === 'rock') {
+    if (isSolid(level.tileAt(col, row))) {
       body.x = dx > 0 ? col - body.halfWidth : col + 1 + body.halfWidth;
       return true;
     }
@@ -80,17 +81,12 @@ function moveX(level: AscentLevel, body: Body, dx: number): boolean {
 }
 
 function moveDown(level: AscentLevel, body: Body, dy: number): boolean {
-  const previousBottom = body.y - body.halfHeight;
   body.y += dy;
   const row = Math.floor(body.y - body.halfHeight);
-  const surface = row + 1;
-  // A ledge holds only a box that was at or above its top before this step.
-  const wasAbove = previousBottom >= surface - SKIN;
   const [left, right] = colSpan(body);
   for (let col = left; col <= right; col += 1) {
-    const tile = level.tileAt(col, row);
-    if (tile === 'rock' || (tile === 'ledge' && wasAbove)) {
-      body.y = surface + body.halfHeight;
+    if (isSolid(level.tileAt(col, row))) {
+      body.y = row + 1 + body.halfHeight;
       return true;
     }
   }
@@ -102,7 +98,7 @@ function moveUp(level: AscentLevel, body: Body, dy: number): boolean {
   const row = Math.floor(body.y + body.halfHeight - SKIN);
   const [left, right] = colSpan(body);
   for (let col = left; col <= right; col += 1) {
-    if (level.tileAt(col, row) === 'rock') {
+    if (isSolid(level.tileAt(col, row))) {
       body.y = row - body.halfHeight;
       return true;
     }

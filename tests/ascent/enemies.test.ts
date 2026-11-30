@@ -8,15 +8,16 @@ const fight = gameConfig.ascent.fight;
 const { radius, patrolTiles } = fight.enemy;
 const DT = 1 / 60;
 
-// An enemy in open water (row 6, column 10) and one hemmed in by rock
-// (row 3, column 3, rock at columns 1 and 5).
+// An enemy in open water (row 6, column 10), one hemmed in by rock
+// (row 3, column 3, rock at columns 1 and 5) and one beside a platform
+// (row 3, column 14, platform at column 16).
 const level = parseAscentLevel([
   'E...................', // 8
   '....................', // 7
   '..........R.........', // 6
   '....................', // 5
   '....................', // 4
-  '.#.R.#..............', // 3
+  '.#.R.#........R.=...', // 3
   '....................', // 2
   '.S..................', // 1
   '####################', // 0
@@ -47,6 +48,12 @@ describe('patrolSpan', () => {
     expect(span.maxX).toBeCloseTo(5 - radius, 9);
   });
 
+  it('turns short of a platform, just as at rock', () => {
+    const span = patrolSpan(level, { col: 14, row: 3 }, patrolTiles, radius);
+    expect(span.maxX).toBeCloseTo(16 - radius, 10);
+    expect(span.minX).toBeCloseTo(14.5 - patrolTiles, 10);
+  });
+
   it('treats the level edge as rock', () => {
     const edge = parseAscentLevel(['E...', 'R...', '.S..', '####']);
     const span = patrolSpan(edge, { col: 0, row: 2 }, patrolTiles, radius);
@@ -69,6 +76,7 @@ describe('EnemyField', () => {
     const f = field();
     expect(f.enemies.map((e) => [e.x, e.y])).toEqual([
       [3.5, 3.5],
+      [14.5, 3.5],
       [10.5, 6.5],
     ]);
     expect(f.enemies.every((e) => e.alive)).toBe(true);

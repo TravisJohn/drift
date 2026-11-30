@@ -3,7 +3,7 @@
  *
  * Rows are written top first; the comment on each is its row number, with
  * row 0 the sea floor. Legend (parsed by ascent/ascentLevel.ts):
- *   #  rock   =  one-way ledge   S  start   C  checkpoint   E  surface
+ *   #  rock   =  platform (solid too)   S  start   C  checkpoint   E  surface
  *   R  enemy robot (patrols its row)   .  water
  *
  * Laid out for swimming (gameConfig.ascent.swim): a free jump of about 3
@@ -16,7 +16,7 @@
  * Sections, bottom up:
  *   rows   0-19  sea floor: first strokes, an overhang sends you right; checkpoint 1
  *   rows  20-46  up the right, back across, through a narrow vent on the left; checkpoint 2
- *   rows  47-80  over to the shaft on the right, up its two ledges; checkpoint 3 on top
+ *   rows  47-80  over to the shaft on the right, up its two platforms; checkpoint 3 on top
  *   rows  81-110 toward the light: long hops, an overhang sends you left, the surface
  */
 export const hadalLevelRows: readonly string[] = [
@@ -31,9 +31,9 @@ export const hadalLevelRows: readonly string[] = [
   '........................', // 102
   '......##################', // 101
   '......##################', // 100
-  '====....................', // 99
+  '........................', // 99
   '........................', // 98
-  '........................', // 97
+  '===.....................', // 97
   '.............C..........', // 96
   '............====........', // 95
   '........................', // 94
@@ -89,11 +89,11 @@ export const hadalLevelRows: readonly string[] = [
   '...#######..............', // 44
   '.............R..........', // 43
   '........................', // 42
-  '..###############.......', // 41
-  '..###############.......', // 40
+  '...##############.......', // 41
+  '...##############.......', // 40
   '........................', // 39
-  '====....................', // 38
-  '........................', // 37
+  '........................', // 38
+  '...===..................', // 37
   '........................', // 36
   '........................', // 35
   '........................', // 34

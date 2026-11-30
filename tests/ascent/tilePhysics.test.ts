@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseAscentLevel } from '../../src/ascent/ascentLevel';
 import { type Body, moveBody } from '../../src/ascent/tilePhysics';
 
-// Row 0 is rock, a rock pillar at column 4 (rows 1-2), a ledge at row 3
+// Row 0 is rock, a rock pillar at column 4 (rows 1-2), a platform at row 3
 // over columns 1-2, and a rock ceiling at row 5 over columns 6-7.
 const level = parseAscentLevel([
   '..E.....', // 6
@@ -43,34 +43,32 @@ describe('moveBody - floors', () => {
   });
 });
 
-describe('moveBody - ledges are one-way', () => {
-  it('lets a rising box pass up through a ledge', () => {
-    const b = body(1.5, 3.6);
-    b.y -= 0.8; // feet at 2.8, head inside the ledge row
+describe('moveBody - platforms are solid from every side (the robot never passes through one)', () => {
+  it('stops a rising box under a platform, head flush with its underside', () => {
+    const b = body(1.5, 2); // head at 2.8, the platform's underside at 3
     const result = moveBody(level, b, 0, 0.5);
-    expect(result.hitCeiling).toBe(false);
-    expect(b.y).toBeCloseTo(2.8 + 0.4 + 0.5, 10);
+    expect(result.hitCeiling).toBe(true);
+    expect(b.y + b.halfHeight).toBeCloseTo(3, 10);
   });
 
-  it('holds a box that comes down onto the ledge from above', () => {
+  it('holds a box that comes down onto the platform from above', () => {
     const b = body(1.5, 4.1);
     const result = moveBody(level, b, 0, -0.3);
     expect(result.landed).toBe(true);
     expect(feet(b)).toBeCloseTo(4, 10);
   });
 
-  it('does not catch a box that is already partway through the ledge when it starts falling', () => {
-    const b = body(1.5, 3.5); // feet inside the ledge row, below its top
-    const result = moveBody(level, b, 0, -0.2);
-    expect(result.landed).toBe(false);
-    expect(feet(b)).toBeCloseTo(3.3, 10);
+  it('stops a box swimming sideways into the platform flush with its end', () => {
+    const b = body(0.5, 3.2); // level with the platform row, left of it
+    const result = moveBody(level, b, 0.5, 0);
+    expect(result.hitWall).toBe(true);
+    expect(b.x + b.halfWidth).toBeCloseTo(1, 10);
   });
 
-  it('does not block sideways movement', () => {
-    const b = body(0.5, 3.2); // body overlaps the ledge row
-    const result = moveBody(level, b, 0.5, 0);
-    expect(result.hitWall).toBe(false);
-    expect(b.x).toBeCloseTo(1, 10);
+  it('never lets a box rising at full speed pop out above the platform', () => {
+    const b = body(1.5, 2);
+    for (let i = 0; i < 30; i += 1) moveBody(level, b, 0, 0.9);
+    expect(b.y + b.halfHeight).toBeCloseTo(3, 10);
   });
 });
 

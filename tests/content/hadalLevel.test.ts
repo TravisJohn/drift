@@ -116,6 +116,12 @@ function explore(cfg: AscentTuning): { reached: Set<string>; surfaced: boolean }
   return { reached, surfaced };
 }
 
+/** The highest standing spot in a set of reached keys, as "col,row" (for failure messages). */
+function highest(reached: Set<string>): string {
+  const rowOf = (spot: string): number => Number(spot.split(',')[1]);
+  return [...reached].reduce((best, spot) => (rowOf(spot) > rowOf(best) ? spot : best));
+}
+
 function withStrokes(strokes: number): AscentTuning {
   return { ...gameConfig.ascent, swim: { ...gameConfig.ascent.swim, strokes } };
 }
@@ -129,7 +135,7 @@ describe('Hadal climb (content/hadalLevel.ts)', () => {
 
   it('can be swum from the sea floor to the surface, passing every checkpoint', () => {
     const { reached, surfaced } = explore(gameConfig.ascent);
-    expect(surfaced).toBe(true);
+    expect(surfaced, `stuck: the highest spot reached is ${highest(reached)}`).toBe(true);
     for (const point of level.checkpoints) {
       expect(reached.has(key(point)), `checkpoint ${point.index} not reached`).toBe(true);
     }

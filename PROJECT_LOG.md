@@ -1849,3 +1849,40 @@ Decided with the author (PRD section 11, Fight):
   pane's page was not animating (the app window was not in view), so the
   feel of aiming and fighting is for the author's playtest. The page loads
   with no console errors.
+
+## 2026-11-30 - Hadal ascent: solid platforms, bigger map, frog-bot look (decided)
+
+- Playtest report: "the bot passes through some platforms". A seeded
+  random-play test (24 runs x 6000 steps on the real level, enemies on)
+  found no tunnelling into rock and no falls through ledges. The cause is
+  the one-way ledge design: the robot could swim up through them and walk
+  through them sideways.
+- Decided with the author: every platform becomes solid from every side.
+  The map is redesigned about twice as tall with forks (safe long route
+  beside risky short route), narrow passages, more enemies and about 7
+  checkpoints. The look pass (A3) comes with it: an original two-legged
+  frog-like robot with crouch, leap and kick animation, a headlamp in the
+  dark, depth colour, drifting particles, textured rock, measured on the
+  Intel P630 before landing.
+- Architecture proposal awaiting the author's approval.
+
+## 2026-11-30 - Hadal ascent B1: platforms are solid
+
+- Approved plan B1-B4: B1 solid platforms, B2 the taller branching map,
+  B3 the frog-bot, B4 the dark-sea look (measured on the P630).
+- `ascentLevel.ts`: the '=' tile is now `platform`, and `isSolid(tile)` is
+  the one rule for what blocks: everything but open water. Tile physics,
+  the extractor bolt and enemy patrols all use it, so a platform stops
+  the robot from every side, stops bolts and turns patrols.
+- Renderer: platforms were drawn as a thin slab at the top of their tile
+  while they collide across the whole tile; they are now full blocks
+  (shallower than rock, tan), so nothing solid looks like open water.
+- Old map kept passable until B2 replaces it: the vent at row 40 widened
+  to three tiles with its rest platform moved beside it (row 37), and the
+  top rest platform moved down into the pocket under the last overhang
+  (row 97). The old spots let the robot be trapped under a platform.
+- Tests: the random-play stress test (24 seeds x 6000 steps, enemies on)
+  is kept and now fails on any overlap with a solid tile, which covers
+  passing through from above, below or the side. New tests for hitting a
+  platform's underside and end, bolts stopping at a platform, patrols
+  turning at one. The level bot now names its highest spot when stuck.

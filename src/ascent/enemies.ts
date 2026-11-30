@@ -3,14 +3,14 @@
  * Pure TypeScript; `step` is one fixed step.
  *
  * Each enemy patrols left and right of its home cell (an R in the level),
- * turning at the end of its reach or at rock. Touching one knocks the
+ * turning at the end of its reach or at a solid tile. Touching one knocks the
  * diving robot away and costs it a stroke, then the robot is safe from
  * bumps for a moment (it blinks). An enemy hit by the extractor is
  * destroyed; it returns home after a while, but only once the robot is
  * well away, so it never pops back into view.
  */
 import { gameConfig } from '../config/gameConfig';
-import type { AscentLevel, TilePoint } from './ascentLevel';
+import { type AscentLevel, type TilePoint, isSolid } from './ascentLevel';
 import type { AscentTuning, RobotController } from './robotController';
 import type { Body } from './tilePhysics';
 
@@ -36,7 +36,7 @@ type FightTuning = AscentTuning['fight'];
 
 /**
  * How far an enemy at `home` may patrol: up to `reach` tiles each side of
- * its cell centre, stopping its body short of rock.
+ * its cell centre, stopping its body short of any solid tile.
  */
 export function patrolSpan(
   level: AscentLevel,
@@ -46,17 +46,17 @@ export function patrolSpan(
 ): { minX: number; maxX: number } {
   const centre = home.col + 0.5;
   const scan = Math.ceil(reach) + 1;
-  // Nearest rock face on each side within reach (outside the level is rock).
+  // Nearest solid face on each side within reach (outside the level is rock).
   let leftFace = -Infinity;
   for (let col = home.col - 1; col >= home.col - scan; col -= 1) {
-    if (level.tileAt(col, home.row) === 'rock') {
+    if (isSolid(level.tileAt(col, home.row))) {
       leftFace = col + 1;
       break;
     }
   }
   let rightFace = Infinity;
   for (let col = home.col + 1; col <= home.col + scan; col += 1) {
-    if (level.tileAt(col, home.row) === 'rock') {
+    if (isSolid(level.tileAt(col, home.row))) {
       rightFace = col;
       break;
     }

@@ -4,7 +4,7 @@
  *
  * Legend:
  *   #  rock: solid from every side
- *   =  ledge: one-way, stood on from above, passed through from below
+ *   =  platform: solid from every side like rock, but drawn apart from it
  *   S  start (one): the robot stands on whatever is beneath it
  *   C  checkpoint: a marker the robot passes through
  *   E  surface exit: reaching any E cell completes the climb
@@ -18,7 +18,16 @@
  * never leave through a wall or the sea floor.
  */
 
-export type Tile = 'empty' | 'rock' | 'ledge';
+export type Tile = 'empty' | 'rock' | 'platform';
+
+/**
+ * Does this tile block the robot, the extractor bolt and enemy patrols?
+ * Every tile but open water does, from every side: the robot can never
+ * pass through a platform, only go around it or stand on it.
+ */
+export function isSolid(tile: Tile): boolean {
+  return tile !== 'empty';
+}
 
 export interface TilePoint {
   readonly col: number;
@@ -71,7 +80,7 @@ export function parseAscentLevel(rows: readonly string[]): AscentLevel {
       }
       const index = row * width + col;
       if (ch === '#') tiles[index] = 'rock';
-      else if (ch === '=') tiles[index] = 'ledge';
+      else if (ch === '=') tiles[index] = 'platform';
       else if (ch === 'S') starts.push({ col, row });
       else if (ch === 'C') markers.push({ col, row });
       else if (ch === 'R') enemies.push({ col, row });
@@ -114,7 +123,7 @@ export function parseAscentLevel(rows: readonly string[]): AscentLevel {
  * is open water, which would spawn the robot mid-fall.
  */
 export function standingSpot(level: AscentLevel, point: TilePoint): { x: number; y: number } {
-  if (level.tileAt(point.col, point.row - 1) === 'empty') {
+  if (!isSolid(level.tileAt(point.col, point.row - 1))) {
     throw new Error(
       `AscentLevel: marker at column ${point.col}, row ${point.row} has nothing to stand on`,
     );

@@ -188,6 +188,10 @@ the art, characters and HUD here are our own.
   Space does nothing extra. Falling only costs height; there is no death.
   Checkpoints hold progress. Reaching the surface completes the mission.
   Esc pauses; from the pause, Q returns to the ship.
+- **Platforms are solid (author's call, 2026-11-30):** every platform blocks
+  the robot from every side, like rock: it can stand on one, bump its head
+  on one and swim into one, but never pass through. The same goes for the
+  extractor bolt and enemy patrols.
 - **Look (author's choice: 2.5D blocky):** blocky 3D seen from the side,
   play on one plane. Near-black at the bottom where the robot's headlamp is
   the main light, bluer and brighter toward the surface; marine snow; coral

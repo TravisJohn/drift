@@ -2,7 +2,7 @@
  * AscentRenderer - draws the Hadal climb through the game's own
  * WebGLRenderer (one GL context for the whole game; ARCHITECTURE 6c).
  *
- * A1 grey boxes: rock and ledges are two instanced meshes built once,
+ * A1 grey boxes: rock and platforms are two instanced meshes built once,
  * tinted from near-black at the sea floor to blue near the surface (the
  * colour is baked per tile, not lit per frame). The robot is a plain box
  * with an eye showing which way it faces; it blinks while safe after a
@@ -36,14 +36,18 @@ const DEEP = new THREE.Color(0x06111c);
 const SHALLOW = new THREE.Color(0x0f4f78);
 const ROCK_DEEP = new THREE.Color(0x4a5866);
 const ROCK_SHALLOW = new THREE.Color(0x7d9aab);
-const LEDGE_DEEP = new THREE.Color(0x8a7a5c);
-const LEDGE_SHALLOW = new THREE.Color(0xc9b48a);
+const PLATFORM_DEEP = new THREE.Color(0x8a7a5c);
+const PLATFORM_SHALLOW = new THREE.Color(0xc9b48a);
 const MARKER_IDLE = new THREE.Color(0x56626e);
 const THRUST = new THREE.Color(0x2fb7a8);
 const MARKER_REACHED = new THREE.Color(0xf2b45a);
-/** Tile depth along z: rock reads as a solid block, ledges as slabs. */
+/**
+ * Tile depth along z: rock is a deep block, a platform a shallower one.
+ * Both fill their whole tile, because both are solid across the whole
+ * tile; a thin slab would let the robot bump into water that looks open.
+ */
 const ROCK_DEPTH = 2;
-const LEDGE_THICKNESS = 0.22;
+const PLATFORM_DEPTH = 1.2;
 
 export class AscentRenderer {
   private readonly scene = new THREE.Scene();
@@ -69,7 +73,7 @@ export class AscentRenderer {
     this.scene.add(sun);
 
     this.scene.add(this.buildTiles('rock', ROCK_DEEP, ROCK_SHALLOW));
-    this.scene.add(this.buildTiles('ledge', LEDGE_DEEP, LEDGE_SHALLOW));
+    this.scene.add(this.buildTiles('platform', PLATFORM_DEEP, PLATFORM_SHALLOW));
     this.markers = this.buildMarkers();
     this.scene.add(this.markers);
     this.scene.add(this.buildSurface());
@@ -130,17 +134,15 @@ export class AscentRenderer {
     return deep.clone().lerp(shallow, t * t);
   }
 
-  private buildTiles(kind: 'rock' | 'ledge', deep: THREE.Color, shallow: THREE.Color) {
+  private buildTiles(kind: 'rock' | 'platform', deep: THREE.Color, shallow: THREE.Color) {
     const cells: { col: number; row: number }[] = [];
     for (let row = 0; row < this.level.height; row += 1) {
       for (let col = 0; col < this.level.width; col += 1) {
         if (this.level.tileAt(col, row) === kind) cells.push({ col, row });
       }
     }
-    const geometry =
-      kind === 'rock'
-        ? new THREE.BoxGeometry(1, 1, ROCK_DEPTH)
-        : new THREE.BoxGeometry(1, LEDGE_THICKNESS, 1.2);
+    const depth = kind === 'rock' ? ROCK_DEPTH : PLATFORM_DEPTH;
+    const geometry = new THREE.BoxGeometry(1, 1, depth);
     const mesh = new THREE.InstancedMesh(
       geometry,
       new THREE.MeshLambertMaterial(),
@@ -149,9 +151,8 @@ export class AscentRenderer {
     mesh.count = cells.length;
     const place = new THREE.Matrix4();
     cells.forEach(({ col, row }, i) => {
-      const y = kind === 'rock' ? row + 0.5 : row + 1 - LEDGE_THICKNESS / 2;
-      const z = kind === 'rock' ? -ROCK_DEPTH / 2 + 0.5 : 0;
-      mesh.setMatrixAt(i, place.makeTranslation(col + 0.5, y, z));
+      // Front faces line up at z = 0.5, so rock and platforms read as one wall.
+      mesh.setMatrixAt(i, place.makeTranslation(col + 0.5, row + 0.5, -depth / 2 + 0.5));
       mesh.setColorAt(i, this.tileColor(row, deep, shallow));
     });
     return mesh;

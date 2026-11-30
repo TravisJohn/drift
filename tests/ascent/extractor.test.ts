@@ -8,7 +8,7 @@ import { gameConfig } from '../../src/config/gameConfig';
 const bolt = gameConfig.ascent.fight.bolt;
 const DT = 1 / 60;
 
-// An enemy at (12.5, 5.5), a rock wall at column 6 rows 2-3, a ledge at row 8.
+// An enemy at (12.5, 5.5), a rock wall at column 6 rows 2-3, a platform at row 8.
 const level = parseAscentLevel([
   'E...................', // 9
   '..........====......', // 8
@@ -85,12 +85,13 @@ describe('Extractor', () => {
     expect(blocked?.type === 'blocked' && blocked.x).toBeLessThan(6.2);
   });
 
-  it('passes through a ledge', () => {
+  it('stops at a platform, as at rock (no shooting through solid tiles)', () => {
     const ex = new Extractor(level);
     ex.fire(11.5, 6.5, 0, 1);
     const events = flyUntilDone(ex, stillEnemies());
-    expect(events.some((e) => e.type === 'blocked')).toBe(false);
-    expect(events).toContainEqual({ type: 'faded' });
+    const blocked = events.find((e) => e.type === 'blocked');
+    expect(blocked?.type === 'blocked' && blocked.y).toBeGreaterThanOrEqual(8);
+    expect(blocked?.type === 'blocked' && blocked.y).toBeLessThan(8.2);
   });
 
   it('fades out at its range, short of a target too far away', () => {

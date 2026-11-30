@@ -15,7 +15,7 @@ describe('parseAscentLevel', () => {
     expect(level.width).toBe(5);
     expect(level.height).toBe(5);
     expect(level.tileAt(0, 0)).toBe('rock');
-    expect(level.tileAt(1, 3)).toBe('ledge');
+    expect(level.tileAt(1, 3)).toBe('platform');
     expect(level.tileAt(0, 4)).toBe('empty');
   });
 
