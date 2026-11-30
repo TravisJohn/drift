@@ -24,6 +24,7 @@ import { AscentCamera } from '../ascent/ascentCamera';
 import { type AscentFrame, AscentRenderer } from '../ascent/ascentRenderer';
 import { type AscentEvent, type AscentInput, AscentRun } from '../ascent/ascentRun';
 import { BURST_SECONDS, type Burst } from '../ascent/fightVisuals';
+import { RobotAnimator, type RobotPose, mixPose } from '../ascent/robotPose';
 import { gameConfig } from '../config/gameConfig';
 import { el } from './dashboard/panel';
 
@@ -113,6 +114,10 @@ export class AscentOverlay {
   private paused = false;
   private noticeLeft = 0;
   private previous: Pose = { x: 0, y: 0, camX: 0, camY: 0 };
+  /** Works out the legs and body from what the robot does each step. */
+  private animator = new RobotAnimator();
+  /** The robot's pose one step ago, for interpolation. */
+  private previousLook: RobotPose = this.animator.pose;
 
   constructor(private readonly options: AscentOverlayOptions = {}) {}
 
@@ -138,6 +143,8 @@ export class AscentOverlay {
     this.camera = new AscentCamera(this.run.level.width, this.target(this.run));
     this.camera.snap(this.target(this.run), this.aspect());
     this.previous = this.pose();
+    this.animator = new RobotAnimator();
+    this.previousLook = this.animator.pose;
     this.drawer = (this.options.makeDrawer ?? ((run) => new AscentRenderer(run.level)))(this.run);
 
     this.root = el('div');
@@ -184,8 +191,10 @@ export class AscentOverlay {
     const camera = this.camera;
     if (!run || !camera || this.paused) return;
     this.previous = this.pose();
+    this.previousLook = this.animator.pose;
     const input = this.input();
     const events = run.step(dt, input);
+    this.animator.update(dt, run.robot, events, this.aiming);
     this.aimDir = run.aimFor(input);
     this.tapped = false;
     this.fireQueued = false;
@@ -212,6 +221,7 @@ export class AscentOverlay {
       robotX: mix(this.previous.x, now.x),
       robotY: mix(this.previous.y, now.y),
       facing: run.robot.facing,
+      pose: mixPose(this.previousLook, this.animator.pose, a),
       thrust: thrustGlow(run.robot.sinceStroke),
       checkpoint: run.checkpoint.index,
       cameraX: mix(this.previous.camX, now.camX),
@@ -269,6 +279,7 @@ export class AscentOverlay {
     if (!this.run || !this.camera) return;
     this.camera.snap(this.target(this.run), this.aspect());
     this.previous = this.pose();
+    this.previousLook = this.animator.pose;
   }
 
   private notify(text: string): void {

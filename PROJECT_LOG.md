@@ -1911,3 +1911,28 @@ Decided with the author (PRD section 11, Fight):
 - A map picture was sent to the author for review before B3.
 - Tests: 920 pass (the level file takes about 40 s: three full
   explorations).
+
+## 2026-11-30 - Hadal ascent B3: the frog-bot
+
+- `ascent/robotPose.ts` (pure): `RobotAnimator` turns what the robot does
+  each step into a pose. Each hind leg's shape is one number, its
+  extension (0 folded under like a sitting frog, 1 stretched out behind).
+  Standing: folded, a slow breathing bob. Walking: the legs push off in
+  turn every 1.6 tiles, so it hops. Landing: a squash and a deep crouch.
+  Jump: legs straight back. Swim stroke: both legs kick out in about 0.1 s
+  and fold back. Sinking: legs hang half open and sway, nose down.
+  Aiming brightens the eye-lamps. Standing hips sit exactly as high as
+  the legs reach, so the feet meet the ground.
+- `ascent/robotModel.ts`: the model, about fifteen boxes: hull, snout,
+  belly, two bulging eye-lamps with glowing lenses, a thruster nozzle that
+  lights on a stroke, and two legs (thigh, knuckle, pale shin, webbed
+  foot). The first build read as a small dark box at play distance; the
+  hull was brightened and the eyes and legs made bigger.
+- Overlay: runs the animator every fixed step and interpolates the pose
+  between steps like the position. The renderer stands the model on the
+  bottom of the collision box.
+- Measured on the Intel P630 in the preview pane, 1024x768 at pixel ratio
+  1, frog-bot shown vs hidden, six swaps in one page: 3.70 ms vs 3.89 ms
+  a frame, which is noise. 21 draw calls for the whole climb.
+- Tests: 17 new, 937 in all (pose rules, model joints and turning, a stroke's kick
+  reaching the drawer). Not playtested by the author yet.

@@ -325,7 +325,8 @@ it, and like `combat/` and `salvage/` nothing else touches its rules.
 | `ascent/extractor.ts` | Aim direction, the travelling bolt, hits on enemies, solid tiles stop it (pure) |
 | `ascent/fightVisuals.ts` | Enemies, bolt, aim arc and arrow, hit bursts: built once, moved per frame |
 | `ascent/ascentCamera.ts` | Side follow camera with look-ahead and an upward lean (pure maths) |
-| `ascent/robotModel.ts` | The diving robot's blocky geometry and pose (A3) |
+| `ascent/robotPose.ts` | `RobotAnimator`: the frog-bot's leg and body pose from what the robot does (stand, hop, leap, kick, sink, land) (pure) |
+| `ascent/robotModel.ts` | The frog-legged robot as about fifteen small meshes, posed each frame from a `RobotPose` |
 | `ascent/ascentScene.ts` | Merged tiles with baked shading, depth fog, one headlamp, marine snow (A3) |
 | `ascent/ascentRenderer.ts` | Draws its own scene through the game's existing WebGLRenderer |
 | `ascent/ascentSounds.ts` | Synthesized effects; optional `music_hadal` folder (A4) |

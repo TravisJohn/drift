@@ -195,7 +195,11 @@ the art, characters and HUD here are our own.
 - **Look (author's choice: 2.5D blocky):** blocky 3D seen from the side,
   play on one plane. Near-black at the bottom where the robot's headlamp is
   the main light, bluer and brighter toward the surface; marine snow; coral
-  and rock layers behind the play plane.
+  and rock layers behind the play plane. The robot (author's request,
+  2026-11-30) is an original two-legged frog-like design: a squat hull,
+  two bulging eye-lamps on top, big hind legs that fold to stand, push off
+  in turn to hop along, stretch out to leap, kick together on each swim
+  stroke and hang loose while sinking.
 - **Levels (author's choice):** one handcrafted climb with checkpoints,
   stored as data. Redesigned 2026-11-30 at the author's request to be more
   complex: 220 rows in five zones (floor caverns, vent maze, shaft, ridge,

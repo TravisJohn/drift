@@ -182,6 +182,21 @@ describe('AscentOverlay', () => {
     expect(document.querySelector('#ascent .notice')?.textContent).toMatch(/Energy extracted/);
   });
 
+  it('draws the legs kicking out on a swim stroke (the pose reaches the drawer)', () => {
+    const r = run();
+    r.robot.placeAt(10.5, 60);
+    r.robot.grounded = false;
+    for (let i = 0; i < 30; i += 1) overlay.update(DT);
+    overlay.render({} as THREE.WebGLRenderer, 1);
+    const hanging = frames.at(-1)?.pose.legs[0].hip ?? 0;
+    press('Space');
+    for (let i = 0; i < 7; i += 1) overlay.update(DT); // the top of the kick, 0.1 s in
+    release('Space');
+    overlay.render({} as THREE.WebGLRenderer, 1);
+    const kicked = frames.at(-1)?.pose.legs[0].hip ?? 0;
+    expect(kicked).toBeLessThan(hanging - 0.3); // thigh swung back
+  });
+
   it('greys out one pip per swim stroke, and says so when the strokes run out', () => {
     const r = run();
     r.robot.placeAt(10.5, 60);

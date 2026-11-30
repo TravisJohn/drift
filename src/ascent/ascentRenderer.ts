@@ -4,15 +4,17 @@
  *
  * A1 grey boxes: rock and platforms are two instanced meshes built once,
  * tinted from near-black at the sea floor to blue near the surface (the
- * colour is baked per tile, not lit per frame). The robot is a plain box
- * with an eye showing which way it faces; it blinks while safe after a
- * bump. The fight is drawn by FightVisuals. A3 replaces this look.
+ * colour is baked per tile, not lit per frame). The robot is the
+ * frog-legged RobotModel, posed from the frame; it blinks while safe after
+ * a bump. The fight is drawn by FightVisuals. A3 replaces this look.
  */
 import * as THREE from 'three';
 import { gameConfig } from '../config/gameConfig';
 import { disposeObject3D } from '../rendering/dispose';
 import type { AscentLevel } from './ascentLevel';
 import { type FightFrame, FightVisuals } from './fightVisuals';
+import { RobotModel } from './robotModel';
+import type { RobotPose } from './robotPose';
 
 /** Everything the renderer needs for one frame, already interpolated. */
 export interface AscentFrame extends FightFrame {
@@ -20,6 +22,8 @@ export interface AscentFrame extends FightFrame {
   readonly robotX: number;
   readonly robotY: number;
   readonly facing: number;
+  /** Legs, body and lamps (robotPose.ts). */
+  readonly pose: RobotPose;
   /** Thruster glow after a swim stroke, 0..1. */
   readonly thrust: number;
   /** Checkpoints up to this index show as reached. */
@@ -39,7 +43,6 @@ const ROCK_SHALLOW = new THREE.Color(0x7d9aab);
 const PLATFORM_DEEP = new THREE.Color(0x8a7a5c);
 const PLATFORM_SHALLOW = new THREE.Color(0xc9b48a);
 const MARKER_IDLE = new THREE.Color(0x56626e);
-const THRUST = new THREE.Color(0x2fb7a8);
 const MARKER_REACHED = new THREE.Color(0xf2b45a);
 /**
  * Tile depth along z: rock is a deep block, a platform a shallower one.
@@ -52,9 +55,7 @@ const PLATFORM_DEPTH = 1.2;
 export class AscentRenderer {
   private readonly scene = new THREE.Scene();
   private readonly camera: THREE.PerspectiveCamera;
-  private readonly robot = new THREE.Group();
-  private readonly robotMaterial: THREE.MeshLambertMaterial;
-  private readonly eye: THREE.Mesh;
+  private readonly robot = new RobotModel();
   private readonly markers: THREE.InstancedMesh;
   private readonly fight: FightVisuals;
   private markersShown = -1;
@@ -78,19 +79,7 @@ export class AscentRenderer {
     this.scene.add(this.markers);
     this.scene.add(this.buildSurface());
 
-    const { halfWidth, halfHeight } = gameConfig.ascent;
-    this.robotMaterial = new THREE.MeshLambertMaterial({ color: 0x4fd1c5 });
-    const hull = new THREE.Mesh(
-      new THREE.BoxGeometry(halfWidth * 2, halfHeight * 2, 0.6),
-      this.robotMaterial,
-    );
-    this.eye = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.16, 0.62),
-      new THREE.MeshBasicMaterial({ color: 0xfff1c4 }),
-    );
-    this.eye.position.y = halfHeight * 0.35;
-    this.robot.add(hull, this.eye);
-    this.scene.add(this.robot);
+    this.scene.add(this.robot.root);
 
     this.fight = new FightVisuals(level.enemies.length);
     this.scene.add(this.fight.group);
@@ -107,10 +96,10 @@ export class AscentRenderer {
     this.water.copy(DEEP).lerp(SHALLOW, t * t);
     (this.scene.fog as THREE.Fog).color.copy(this.water);
 
-    this.robot.position.set(frame.robotX, frame.robotY, 0);
-    this.eye.position.x = frame.facing * gameConfig.ascent.halfWidth * 0.55;
-    this.robotMaterial.emissive.copy(THRUST).multiplyScalar(frame.thrust);
-    this.robot.visible = !frame.blink;
+    // The model stands on the bottom of the robot's box.
+    this.robot.root.position.set(frame.robotX, frame.robotY - gameConfig.ascent.halfHeight, 0);
+    this.robot.apply(frame.pose, frame.facing, frame.thrust);
+    this.robot.root.visible = !frame.blink;
     this.showMarkers(frame.checkpoint);
     this.fight.update(frame);
 
