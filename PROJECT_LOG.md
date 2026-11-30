@@ -1966,4 +1966,4 @@ Decided with the author (PRD section 11, Fight):
   (overdraw, lit per pixel); unlit it is about 0.3 ms. 24 draw calls.
 - Checked live at the floor, mid-shaft and near the surface. Not
   playtested by the author yet.
-- Tests: 16 new (sea-look rules, scene build, lamp, depth, snow pause), 952 in all.
+- Tests: 15 new (sea-look rules, scene build, lamp, depth, snow pause), 952 in all.
