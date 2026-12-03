@@ -20,6 +20,7 @@
     "dev": "vite",
     "dev:retro": "vite --host 127.0.0.1 --open /?bridgeTheme=warm-retro",
     "dev:learning": "vite --host 127.0.0.1 --open /?learning",
+    "dev:logbook": "vite --host 127.0.0.1 --open /?logbook",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

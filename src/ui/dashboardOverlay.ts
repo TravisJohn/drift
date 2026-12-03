@@ -3,12 +3,12 @@
  *
  * The 3D hologram of the ship floats in the middle (drawn by the game).
  * Around it: a status column on the left (live journey and systems) and a
- * command panel on the right with five tabs - Navigation (star chart, set
+ * command panel on the right with six tabs - Navigation (star chart, set
  * course), Cameras (go outside), Ship (compartments, lit on the hologram),
  * Tactical (combat drills, and the Vesper away mission while docked
- * there) and Training.
+ * there), Training and the traveller's Logbook.
  *
- * Keyboard: 1-5 or A/D (←→) switch tabs; W/S (↑↓) move the selection;
+ * Keyboard: 1-6 or A/D (←→) switch tabs; W/S (↑↓) move the selection;
  * Enter acts on it; T starts training from any tab; Esc or E closes.
  * Mouse: click a tab, hover or click an item, or use its button. The
  * overlay owns its own key listener while open so its keys never leak
@@ -32,6 +32,9 @@ import {
   type PowerCommand,
 } from './dashboard/simplePanels';
 import type { DifficultyId } from '../combat/combatTypes';
+import { TravellerLog } from '../state/travellerLog';
+import { LogbookPanel } from './dashboard/logbookPanel';
+import { DeckInstruments } from './dashboard/deckInstruments';
 
 export type { DashboardTabId } from './dashboard/panel';
 
@@ -59,9 +62,11 @@ const TAB_KEYS: Record<string, number> = {
   Digit3: 2,
   Digit4: 3,
   Digit5: 4,
+  Digit6: 5,
 };
 
 export class DashboardOverlay {
+  constructor(private readonly logbook = new TravellerLog()) {}
   private root: HTMLDivElement | null = null;
   private callbacks: DashboardCallbacks | null = null;
   private panels: DashboardPanel[] = [];
@@ -71,6 +76,7 @@ export class DashboardOverlay {
   private systemsBody: HTMLDivElement | null = null;
   private footer: HTMLDivElement | null = null;
   private data: DashboardData | null = null;
+  private instruments: DeckInstruments | null = null;
 
   get isOpen(): boolean {
     return this.root !== null;
@@ -108,6 +114,7 @@ export class DashboardOverlay {
         ),
       ),
       new TrainingPanel(data, (id) => this.leave((c) => c.onTraining(id))),
+      new LogbookPanel(data, this.logbook),
     ];
 
     this.root = el('div');
@@ -121,6 +128,11 @@ export class DashboardOverlay {
       const button = el('button', 'tab');
       button.type = 'button';
       button.setAttribute('role', 'tab');
+      button.id = `dashboard-tab-${panel.id}`;
+      button.setAttribute('aria-controls', `dashboard-panel-${panel.id}`);
+      panel.element.id = `dashboard-panel-${panel.id}`;
+      panel.element.setAttribute('role', 'tabpanel');
+      panel.element.setAttribute('aria-labelledby', button.id);
       button.append(el('span', 'key', String(index + 1)), el('span', '', panel.label));
       button.addEventListener('click', () => this.showTab(index));
       tabBar.appendChild(button);
@@ -139,7 +151,8 @@ export class DashboardOverlay {
     for (const panel of this.panels) command.appendChild(panel.element);
 
     this.footer = el('div', 'footer');
-    this.root.append(header, status, command, this.footer);
+    this.instruments = new DeckInstruments(data.vessel);
+    this.root.append(header, status, this.instruments.element, command, this.footer);
     parent.appendChild(this.root);
     document.addEventListener('keydown', this.onKeyDown);
     this.renderLive();
@@ -163,6 +176,9 @@ export class DashboardOverlay {
   /** Remove the overlay without telling anyone (the caller knows). */
   close(): void {
     document.removeEventListener('keydown', this.onKeyDown);
+    for (const panel of this.panels) panel.dispose?.();
+    this.instruments?.dispose();
+    this.instruments = null;
     this.root?.remove();
     this.root = null;
     this.callbacks = null;
@@ -183,6 +199,8 @@ export class DashboardOverlay {
       this.tabs[i]?.setAttribute('aria-selected', String(i === this.active));
     });
     const panel = this.panels[this.active];
+    this.root?.classList.toggle('logbook-active', panel?.id === 'logbook');
+    this.instruments?.setActive(panel?.id === 'logbook');
     // Only the ship tab lights a compartment on the hologram.
     if (panel?.id !== 'ship') this.callbacks.onRoomSelected(null);
     panel?.show();
@@ -219,6 +237,27 @@ export class DashboardOverlay {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    // Writing must keep letters, numbers, arrows and Enter in the editor.
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      target.closest('input, textarea, select, [contenteditable="true"]')
+    ) {
+      event.stopPropagation();
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        this.requestClose();
+      }
+      return;
+    }
+    if (
+      this.activeTab === 'logbook' &&
+      target instanceof HTMLButtonElement &&
+      (event.code === 'Enter' || event.code === 'Space')
+    ) {
+      event.stopPropagation();
+      return; // The focused archive button keeps its native keyboard action.
+    }
     // A held key repeats: the E that opened the dashboard must not close it.
     if (event.repeat) return;
     const panel = this.panels[this.active];
@@ -263,5 +302,6 @@ export class DashboardOverlay {
       }
     }
     event.preventDefault();
+    event.stopPropagation();
   };
 }

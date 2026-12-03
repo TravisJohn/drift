@@ -1,7 +1,6 @@
 /**
- * ShipHologram - the vessel drawn in light: every compartment as a glowing
- * outline, built from the same layout data as the real ship, so the
- * hologram can never disagree with it.
+ * ShipHologram - the real exterior drawn in light, with selectable rooms
+ * and the drone's position registered inside the hull.
  *
  * It floats small over the bridge holo-table, and is shown large in front
  * of the view while the dashboard is open. One compartment can be
@@ -10,6 +9,7 @@
 import * as THREE from 'three';
 import type { ShipLayout } from '../../content/shipLayout';
 import { type Vec3, vec3 } from '../../physics/vec3';
+import { createExteriorProjection } from '../space/shipExterior';
 
 /** One compartment of the hologram, relative to the ship's centre. */
 export interface HologramRoom {
@@ -67,14 +67,20 @@ const MARKER_COLOR = new THREE.Color(2.4, 1.2, 0.4);
 const SPIN_RATE = 0.12;
 
 interface RoomParts {
+  readonly group: THREE.Group;
   readonly lines: THREE.LineBasicMaterial;
   readonly plate: THREE.MeshBasicMaterial;
 }
 
 export class ShipHologram {
   readonly group = new THREE.Group();
+  /** Bounding sphere used to fit the projection into its dashboard space. */
+  readonly radius: number;
 
   private readonly spin = new THREE.Group();
+  private readonly content = new THREE.Group();
+  private readonly exterior: THREE.Group;
+  private readonly exteriorLines = new Set<THREE.LineBasicMaterial>();
   private readonly rooms = new Map<string, RoomParts>();
   private readonly marker: THREE.Mesh;
   private readonly centre: Vec3;
@@ -82,6 +88,17 @@ export class ShipHologram {
 
   constructor(layout: ShipLayout) {
     this.centre = shipCentre(layout);
+    this.exterior = createExteriorProjection(layout);
+    this.exterior.traverse((object) => {
+      if (!(object instanceof THREE.LineSegments)) return;
+      const material: unknown = object.material;
+      if (material instanceof THREE.LineBasicMaterial) this.exteriorLines.add(material);
+    });
+    this.exterior.position.set(-this.centre.x, 0, -this.centre.z);
+    const bounds = new THREE.Box3().setFromObject(this.exterior);
+    this.radius = bounds.getSize(new THREE.Vector3()).length() / 2;
+    this.content.position.copy(bounds.getCenter(new THREE.Vector3()).negate());
+    this.content.add(this.exterior);
     for (const room of hologramRooms(layout)) {
       const lines = new THREE.LineBasicMaterial({
         color: LINE_COLOR.clone(),
@@ -106,15 +123,19 @@ export class ShipHologram {
       floor.rotation.x = -Math.PI / 2;
       floor.position.set(room.center.x, 0.02, room.center.z);
 
-      this.spin.add(outline, floor);
-      this.rooms.set(room.id, { lines, plate });
+      const group = new THREE.Group();
+      group.add(outline, floor);
+      group.visible = false;
+      this.content.add(group);
+      this.rooms.set(room.id, { group, lines, plate });
     }
 
     this.marker = new THREE.Mesh(
       new THREE.SphereGeometry(0.45, 10, 8),
       new THREE.MeshBasicMaterial({ color: MARKER_COLOR }),
     );
-    this.spin.add(this.marker);
+    this.content.add(this.marker);
+    this.spin.add(this.content);
     this.group.add(this.spin);
   }
 
@@ -125,6 +146,22 @@ export class ShipHologram {
     this.group.rotation.x = placement.tilt;
   }
 
+  /** Fit beside the active panel in the existing camera, including after resize. */
+  frameInDashboard(camera: THREE.PerspectiveCamera, archive: boolean, width: number): void {
+    this.group.visible = !(archive && width <= 1100);
+    const distance = 1.05;
+    const halfHeight = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfWidth = halfHeight * camera.aspect;
+    this.group.position
+      .set((archive ? -0.3 : 0) * halfWidth, 0, -distance)
+      .applyQuaternion(camera.quaternion)
+      .add(camera.position);
+    this.group.scale.setScalar(
+      Math.min(halfHeight * 0.48, halfWidth * (archive ? 0.27 : 0.18)) / this.radius,
+    );
+    this.group.rotation.set(0.65, 0, 0);
+  }
+
   /** Light one compartment up; null clears it. Unknown ids are an error. */
   setHighlight(roomId: string | null): void {
     if (roomId !== null && !this.rooms.has(roomId)) {
@@ -133,6 +170,7 @@ export class ShipHologram {
     this.highlighted = roomId;
     for (const [id, parts] of this.rooms) {
       const on = id === roomId;
+      parts.group.visible = on;
       parts.lines.color.copy(on ? LINE_HIGHLIGHT : LINE_COLOR);
       parts.plate.color.copy(on ? PLATE_HIGHLIGHT : PLATE_COLOR);
       parts.plate.opacity = on ? 0.38 : 0.1;
@@ -153,18 +191,29 @@ export class ShipHologram {
   }
 
   /** Slow turn, a breath of flicker, and a pulsing marker. */
-  update(elapsed: number): void {
-    this.spin.rotation.y = elapsed * SPIN_RATE;
-    const flicker = 0.9 + 0.1 * Math.sin(elapsed * 11.3) * Math.sin(elapsed * 2.1);
+  update(elapsed: number, reducedMotion = false): void {
+    const time = reducedMotion ? 0 : elapsed;
+    this.spin.rotation.y = 0.45 + time * SPIN_RATE;
+    const flicker = 0.9 + 0.1 * Math.sin(time * 11.3) * Math.sin(time * 2.1);
     for (const parts of this.rooms.values()) parts.lines.opacity = flicker;
-    this.marker.scale.setScalar(1 + 0.3 * Math.sin(elapsed * 4));
+    for (const material of this.exteriorLines) material.opacity = flicker * 0.72;
+    this.marker.scale.setScalar(1 + 0.3 * Math.sin(time * 4));
   }
 
   dispose(): void {
+    const geometries = new Set<THREE.BufferGeometry>();
+    const materials = new Set<THREE.Material>();
     this.group.traverse((object) => {
       const drawable = object as THREE.Mesh;
-      drawable.geometry?.dispose();
-      (drawable.material as THREE.Material | undefined)?.dispose();
+      if (drawable.geometry) geometries.add(drawable.geometry);
+      if (drawable.material) {
+        for (const material of Array.isArray(drawable.material)
+          ? drawable.material
+          : [drawable.material])
+          materials.add(material);
+      }
     });
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) material.dispose();
   }
 }

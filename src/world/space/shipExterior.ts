@@ -103,22 +103,7 @@ export class ShipExterior {
       side: THREE.DoubleSide,
     });
 
-    const hull = mergeParts(
-      [spineGeometry(plan.spine, tile), ...plan.blocks.map((b) => blockGeometry(b, tile))],
-      'hull',
-    );
-    const detail = mergeParts(
-      [
-        greebleGeometry(
-          plan.detailAreas,
-          cfg.detailPerSquareMetre,
-          mulberry32(cfg.hullSeed + 1),
-          tile,
-        ),
-        ...dishParts(plan.dishBase, tile),
-      ],
-      'hull detail',
-    );
+    const { hull, detail } = buildHullStructure(plan, tile);
     this.group.add(new THREE.Mesh(hull, hullMaterial), new THREE.Mesh(detail, detailMaterial));
     this.group.add(buildWindows(plan.windows, cfg.windowGlow));
 
@@ -200,6 +185,80 @@ export class ShipExterior {
   }
 }
 
+/** Shared by the physical exterior and the command deck projection. */
+function buildHullStructure(plan: HullPlan, tile: number) {
+  const cfg = gameConfig.exterior;
+  return {
+    hull: mergeParts(
+      [spineGeometry(plan.spine, tile), ...plan.blocks.map((b) => blockGeometry(b, tile))],
+      'hull',
+    ),
+    detail: mergeParts(
+      [
+        greebleGeometry(
+          plan.detailAreas,
+          cfg.detailPerSquareMetre,
+          mulberry32(cfg.hullSeed + 1),
+          tile,
+        ),
+        ...dishParts(plan.dishBase, tile),
+      ],
+      'hull detail',
+    ),
+  };
+}
+
+/** The real ship geometry in blue light, without textures, lamps or engine plumes. */
+export function createExteriorProjection(layout: ShipLayout): THREE.Group {
+  const cfg = gameConfig.exterior;
+  const plan = planHull(layout, cfg.hullSeed);
+  const { hull, detail } = buildHullStructure(plan, cfg.hullTileSize);
+  const group = new THREE.Group();
+  group.name = 'drift-exterior-projection';
+  const surface = new THREE.MeshBasicMaterial({
+    color: 0x248ad2,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  });
+  const line = new THREE.LineBasicMaterial({
+    color: new THREE.Color(0.28, 0.85, 1.4),
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const light = new THREE.MeshBasicMaterial({
+    color: 0x94e6ff,
+    transparent: true,
+    opacity: 0.65,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+  });
+  // Use the same nozzle geometry as the exterior. The plume is not projected.
+  const engines = buildEngines(plan.engines, cfg.hullTileSize, light, light);
+  const nozzle = engines[0]!;
+  (nozzle.material as THREE.Material).dispose();
+  engines[2]!.geometry.dispose();
+  for (const geometry of [hull, detail, nozzle.geometry]) {
+    group.add(
+      new THREE.Mesh(geometry, surface),
+      new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 32), line),
+    );
+  }
+  group.add(engines[1]!);
+  const windows = buildWindows(plan.windows, 1);
+  windows.material.dispose();
+  windows.material = light;
+  group.add(windows);
+  return group;
+}
+
 /** Width of one pane of glass in a long window, and the frame between panes. */
 const PANE_WIDTH = 0.9;
 const MULLION = 0.16;
@@ -209,7 +268,10 @@ const MULLION = 0.16;
  * windows are split into panes with dark frames between them: a row of
  * panes reads as a window, one glowing slab reads as a light panel.
  */
-function buildWindows(windows: readonly WindowLight[], glow: number): THREE.Mesh {
+function buildWindows(
+  windows: readonly WindowLight[],
+  glow: number,
+): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
   const parts = windows.flatMap((w) => {
     const alongZ = w.size.z >= w.size.x;
     const length = alongZ ? w.size.z : w.size.x;

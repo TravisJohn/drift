@@ -1,0 +1,282 @@
+/* A worn blue projection: the ship and stars remain the backdrop. */
+#dashboard {
+  --holo: 104, 204, 255;
+  --holo-text: #d4f2ff;
+  --holo-dim: #86b6d0;
+  font-family: Consolas, 'Courier New', monospace;
+}
+#dashboard .header {
+  top: 3.5vh;
+  gap: 11px;
+}
+#dashboard .title {
+  font:
+    12px 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.4em;
+}
+#dashboard .tabs {
+  padding: 5px 9px;
+  background: linear-gradient(100deg, #071b32d9, #123a55ad, #071b32d9);
+  border-color: #80caff70;
+  border-top: 2px solid #b6ecff;
+  box-shadow:
+    0 0 25px #3a9aff26,
+    inset 0 -1px 0 #73c5ff38;
+}
+#dashboard .tab {
+  padding: 9px 13px;
+  font:
+    12px 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.14em;
+}
+#dashboard .holo {
+  background:
+    repeating-linear-gradient(0deg, #83cfff07 0 1px, transparent 1px 4px),
+    linear-gradient(125deg, #102e4bdd, #061627c9);
+  border-color: #6fc6ff66;
+  border-top: 2px solid #b4eaffaa;
+  box-shadow:
+    0 0 30px #2c8dde1a,
+    inset 0 0 40px #2b83ce12;
+}
+#dashboard .holo.left {
+  left: 3.5vw;
+}
+#dashboard .holo.right {
+  right: 3.5vw;
+}
+#dashboard .holo::after {
+  opacity: 0.22;
+  animation-duration: 15s;
+}
+#dashboard .row {
+  font-size: clamp(10px, 0.73vw, 12px);
+  gap: 8px;
+}
+#dashboard .row .value {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+#dashboard .deck-instruments {
+  display: none;
+  pointer-events: none;
+  color: #96d7ff;
+  text-shadow: 0 0 8px #4aa9ff55;
+}
+#dashboard.logbook-active .deck-instruments {
+  display: block;
+}
+#dashboard .deck-projection-label {
+  position: absolute;
+  top: 22%;
+  left: 35%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+#dashboard .deck-projection-label span,
+#dashboard .deck-projection-label small {
+  font:
+    8px Consolas,
+    monospace;
+  letter-spacing: 0.16em;
+  color: #82b5d2;
+}
+#dashboard .deck-projection-label strong {
+  font:
+    clamp(22px, 1.7vw, 32px) 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.18em;
+  color: #c2eeff;
+}
+#dashboard .deck-projection-reticle {
+  position: absolute;
+  top: 69%;
+  left: 35%;
+  width: 24vw;
+  height: 7vw;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid #5fbbff55;
+  box-shadow:
+    0 0 23px #3789d533,
+    inset 0 0 20px #3789d526;
+  background:
+    linear-gradient(90deg, transparent 49.8%, #6dbdff4d 50%, transparent 50.2%),
+    linear-gradient(0deg, transparent 49.5%, #6dbdff4d 50%, transparent 50.5%);
+}
+#dashboard .deck-projection-reticle i {
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed #7accff70;
+  border-radius: 50%;
+  animation: deck-ring 8s ease-in-out infinite alternate;
+}
+#dashboard .deck-projection-reticle i + i {
+  inset: -12%;
+  border-style: dotted;
+  animation-delay: -4s;
+}
+#dashboard .deck-projection-reticle span {
+  position: absolute;
+  top: 145%;
+  left: 50%;
+  transform: translateX(-50%);
+  letter-spacing: 0.2em;
+  font-size: 8px;
+  white-space: nowrap;
+  color: #87c2e4;
+}
+#dashboard .deck-code {
+  position: absolute;
+  bottom: 17%;
+  left: 3.5vw;
+  width: min(290px, 23vw);
+  padding: 12px 13px 9px;
+  box-sizing: border-box;
+  border: 1px solid #509bcb70;
+  border-left: 2px solid #9de0ffb3;
+  background:
+    repeating-linear-gradient(0deg, #83cfff07 0 1px, transparent 1px 4px),
+    linear-gradient(120deg, #0a2240b3, #08192b99);
+  box-shadow:
+    inset 0 0 22px #2b8de512,
+    0 0 18px #278be51a;
+  transform: perspective(1000px) rotateY(4deg);
+}
+#dashboard .deck-code-mast {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #6ab6ed4d;
+  font:
+    9px 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.1em;
+}
+#dashboard .deck-code-mast span:last-child {
+  color: #729dbb;
+  font:
+    8px Consolas,
+    monospace;
+}
+#dashboard .deck-code-lines {
+  height: 104px;
+  padding-top: 8px;
+  overflow: hidden;
+  font:
+    clamp(8px, 0.6vw, 10px)/16px Consolas,
+    monospace;
+  color: #99c9e6;
+}
+#dashboard .deck-code-lines > div {
+  white-space: pre;
+}
+#dashboard .deck-code-number {
+  display: inline-block;
+  width: 24px;
+  color: #5187aa;
+}
+#dashboard .deck-code-lines .typing::after {
+  content: '▎';
+  color: #c6f2ff;
+  animation: deck-cursor 1.3s steps(1) infinite;
+}
+#dashboard .deck-signal {
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  margin: 8px 0 5px;
+  opacity: 0.65;
+}
+#dashboard .deck-signal i {
+  width: 2px;
+  height: calc(var(--bar) * 1%);
+  background: #88cfff;
+  animation: deck-signal 2.8s ease-in-out var(--delay) infinite alternate;
+}
+#dashboard .deck-code > small {
+  color: #6694b4;
+  font-size: 7px;
+  letter-spacing: 0.08em;
+}
+#dashboard .logbook-panel h3 {
+  text-shadow: 0 0 15px #55b9ff55;
+}
+#dashboard .logbook-kicker::before {
+  content: '◈ ';
+  color: #9fe4ff;
+}
+#dashboard .logbook-record[aria-pressed='true'] {
+  box-shadow: inset 12px 0 28px #54adff0a;
+}
+@keyframes deck-ring {
+  to {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+}
+@keyframes deck-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes deck-signal {
+  to {
+    transform: scaleY(0.35);
+    opacity: 0.5;
+  }
+}
+@media (max-width: 1100px) {
+  #dashboard.logbook-active .deck-instruments {
+    display: none;
+  }
+  #dashboard .header {
+    top: 2vh;
+  }
+  #dashboard .tab {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+}
+@media (max-height: 650px) and (min-width: 1101px) {
+  #dashboard.logbook-active .holo.left {
+    top: 40%;
+    padding: 10px 14px;
+  }
+  #dashboard.logbook-active .holo.left h3 {
+    margin-top: 8px;
+    margin-bottom: 5px;
+  }
+  #dashboard .deck-code {
+    bottom: 15%;
+  }
+  #dashboard .deck-code-lines {
+    height: 65px;
+  }
+  #dashboard .deck-signal {
+    height: 12px;
+    margin: 4px 0;
+  }
+  #dashboard .deck-projection-label {
+    top: 25%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dashboard *,
+  #dashboard *::before,
+  #dashboard *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  #dashboard .deck-code-lines .typing::after {
+    display: none;
+  }
+}

@@ -2156,3 +2156,80 @@ Decided with the author (PRD section 11, Fight):
   targeted formatting and diff checks passing. Soundtrack files remain local.
   GitHub CI and Vercel's Git deployment run after main publication; their final
   outcome and the release commit can be checked in the remote repository.
+
+## 2026-12-03 - Main release confirmed
+
+- The author completed the prepared atomic push from their normal terminal.
+  Remote main was verified at 08350ea, with checkpoint-2026-12-03. It preserves
+  the Hadal source history and includes the ten-chart archive and interior work.
+- GitHub CI run 47043953668 completed successfully. Vercel's commit status also
+  reports success. The original experimental working checkout was not switched
+  or cleaned by publication.
+
+## 2026-12-03 - Traveller's logbook
+
+- Added Logbook as dashboard tab 6, inside the existing command-deck projection.
+  Faded green phosphor, the local digital font, amber details, numbered records,
+  a split index/reading view and a restrained scan create an old terminal feel.
+  The same ship scene, camera and soundscape continue around the archive.
+- The archive starts with an original ship-written preface. Real departure and
+  arrival events add factual journey records; personal entries remain separate.
+  New entry / Seal entry records the user's text, current location and local
+  date. Rendering uses plain text, including multiline notes.
+- The independent drift.traveller-log.v1 browser record stores entries and an
+  unfinished draft without modifying the ship checkpoint. Drafts debounce while
+  typing and flush on dashboard close or page exit. Storage failures retain the
+  current session and are labelled honestly. No account, network or model service.
+- Protected text fields from dashboard shortcuts, so typing E, T, WASD, numbers,
+  arrows or Enter does not move tabs, launch training or close the panel. Native
+  buttons retain their keyboard behavior; Escape closes and retains the draft.
+- Added npm run dev:logbook / Explore-Traveller-Log.cmd. The development-only
+  ?logbook shortcut opens the warm bridge directly on this tab after Begin.
+- Focused checks cover persistence, separate checkpoint storage, invalid records,
+  route entries, draft teardown/page exit, plain-text rendering and typing safety.
+  Validation: all 1011 tests / 94 files pass, plus TypeScript/production build,
+  ESLint, targeted formatting and diff checks. Local browser preview still
+  returns connection refused, so visual and in-motion review remain pending.
+- This logbook increment remains local and uncommitted after the approved release;
+  it has not been pushed or deployed.
+
+## 2026-12-03 - Blue command-deck archive and exterior hologram
+
+- Implemented the approved blue dashboard direction: digital type, cyan edge
+  lighting, translucent scan-lined instrument panels and a wider, readable
+  Traveller's Log. The real bridge and stars continue behind the projection.
+- Replaced the floating room boxes with the actual procedural exterior hull,
+  modules, surface details, comms dish, windows and engine nozzles. Both the
+  physical exterior and hologram share the hull geometry builder. The projection
+  uses unlit surfaces and edges in the existing renderer, without extra lights,
+  textures, engine plumes or a second WebGL context. Ship-tab room selection and
+  the drone-position marker remain registered inside it.
+- The hull rotates slowly and fits beside the archive as the viewport changes.
+  A calibration reticle, silent typing/scrolling Python playback and a small
+  signal display add motion around the steady diary. Decorative playback is
+  labelled as simulation and never executes code or claims to be live telemetry.
+- Python playback stops outside the Logbook tab, in hidden pages and on teardown.
+  Reduced motion freezes the hull and decorative instruments. Compact layouts
+  prioritize the archive and hide the decorative projection/instrument panels.
+- All 1016 tests across 95 files passed, including exact hull geometry reuse,
+  camera framing after resize, reduced motion, animation lifecycle, logbook
+  persistence and keyboard isolation. Production build, ESLint, changed-code
+  formatting and diff checks passed. Browser preview
+  could not connect to the running local server; visual/in-motion acceptance
+  and hardware performance measurement remain pending. Use
+  Explore-Traveller-Log.cmd, then Begin/Continue, for local review.
+- This increment remains local and uncommitted; main is still the previously
+  published 08350ea release.
+
+## 2026-12-03 - Blue dashboard production release approved
+
+- The author requested publication of all completed logbook/dashboard work.
+  Package the twenty changed or added files as a fast-forward from main 08350ea,
+  preserving the previously released Hadal activity and ten-chart learning lab.
+- Fresh release checks passed: 1016 tests across 95 files, production build,
+  ESLint, changed-code formatting and diff checks. The local soundtrack files
+  remain excluded; Vercel builds the tracked source through its Git integration.
+- The visual preview connection was unavailable during implementation. Live
+  rendering acceptance and target-hardware performance measurement remain
+  separate from these automated checks. Check GitHub CI and Vercel deployment
+  status for the resulting release commit after pushing.

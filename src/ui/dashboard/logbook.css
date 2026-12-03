@@ -1,0 +1,315 @@
+/* Personal archive: blue phosphor glass over the real command deck. */
+#dashboard.logbook-active {
+  --holo: 104, 204, 255;
+  --holo-text: #d4f2ff;
+  --holo-dim: #86b6d0;
+}
+#dashboard.logbook-active .holo.right {
+  width: 46vw;
+  min-height: 51vh;
+  box-sizing: border-box;
+  max-height: 70vh;
+  top: 54%;
+  transform: translateY(-50%) rotateY(-3deg);
+  background:
+    repeating-linear-gradient(0deg, #82d3ff08 0 1px, transparent 1px 4px),
+    linear-gradient(135deg, #091d36e8, #061324e0);
+  border-color: #70caff70;
+  box-shadow:
+    inset 0 0 45px #428aff15,
+    0 0 30px #438fff1a;
+  padding: clamp(18px, 1.6vw, 30px);
+}
+#dashboard.logbook-active .holo.left {
+  width: min(260px, 19vw);
+  top: 41%;
+  transform: translateY(-50%) rotateY(4deg);
+}
+#dashboard.logbook-active .holo.right::after {
+  opacity: 0.25;
+  animation-duration: 15s;
+}
+#dashboard .logbook-panel {
+  user-select: text;
+  color: #c8e8f8;
+  font:
+    13px/1.6 Consolas,
+    'Courier New',
+    monospace;
+  text-shadow: 0 0 5px #8ccfff2b;
+}
+#dashboard .tabs {
+  max-width: 94vw;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#dashboard .tab {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#dashboard.logbook-active .title,
+#dashboard.logbook-active .holo.left h3,
+#dashboard.logbook-active .tab.active {
+  color: #d4f2ff;
+}
+#dashboard.logbook-active .footer {
+  max-width: 92vw;
+  white-space: normal;
+  text-align: center;
+  font-size: 9.5px;
+  bottom: 25px;
+}
+#dashboard .logbook-panel[hidden],
+#dashboard .logbook-panel [hidden] {
+  display: none !important;
+}
+#dashboard .logbook-mast,
+#dashboard .logbook-controls,
+#dashboard .logbook-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+#dashboard .logbook-kicker,
+#dashboard .logbook-count,
+#dashboard .logbook-storage,
+#dashboard .logbook-tail {
+  font:
+    9px/1.5 Consolas,
+    monospace;
+  letter-spacing: 0.11em;
+  color: #80b3d3;
+}
+#dashboard .logbook-kicker {
+  margin: 0;
+}
+#dashboard .logbook-panel h3 {
+  margin: 9px 0 0;
+  padding: 0;
+  border: 0;
+  color: #dcf4ff;
+  font:
+    clamp(25px, 2vw, 38px)/1.2 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.02em;
+}
+#dashboard .logbook-intro {
+  margin: 5px 0 14px;
+  font-size: 11px;
+  color: #8fb9ce;
+}
+#dashboard .logbook-controls {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #75bbeb50;
+  margin-bottom: 12px;
+}
+#dashboard .logbook-panel button {
+  border: 1px solid #7dbbeb70;
+  border-radius: 0;
+  background: #397fc420;
+  color: #d8f0ff;
+  padding: 6px 10px;
+  cursor: pointer;
+  font:
+    12px/1.4 'DRIFT Phosphor',
+    monospace;
+}
+#dashboard .logbook-panel button:hover:not(:disabled) {
+  background: #63bcff26;
+  border-color: #b7eaff;
+}
+#dashboard .logbook-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#dashboard .logbook-panel :is(button, input, textarea):focus-visible {
+  outline: 2px solid #b0e6ff;
+  outline-offset: 3px;
+}
+#dashboard .logbook-layout {
+  display: grid;
+  grid-template-columns: minmax(115px, 26%) minmax(0, 1fr);
+  gap: 21px;
+  min-height: 28vh;
+}
+#dashboard .logbook-index {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 34vh;
+  overflow: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #4a87b3 transparent;
+}
+#dashboard .logbook-panel .logbook-record {
+  flex-shrink: 0;
+  text-align: left;
+  padding: 9px 8px;
+  background: transparent;
+  border-color: #4a9cd730;
+  border-left: 2px solid transparent;
+}
+#dashboard .logbook-record[aria-pressed='true'] {
+  border-left-color: #9be5ff;
+  background: #65baff18;
+}
+#dashboard .logbook-record span,
+#dashboard .logbook-record small {
+  display: block;
+}
+#dashboard .logbook-record-id {
+  color: #70afd3;
+  font:
+    8px/1.4 Consolas,
+    monospace;
+  letter-spacing: 0.06em;
+}
+#dashboard .logbook-record-title {
+  color: #dcf4ff;
+  font:
+    11px/1.5 Consolas,
+    monospace;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+#dashboard .logbook-record small {
+  color: #7294b1;
+  font:
+    9px Consolas,
+    monospace;
+}
+#dashboard .logbook-page {
+  border-left: 1px dashed #79b9e340;
+  padding-left: 20px;
+  max-height: 35vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #4a87b3 transparent;
+  overflow-wrap: anywhere;
+}
+#dashboard .logbook-page h4 {
+  color: #d7f2ff;
+  font:
+    22px/1.3 'DRIFT Phosphor',
+    monospace;
+  margin: 9px 0 12px;
+  letter-spacing: -0.02em;
+}
+#dashboard .logbook-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 17px;
+  color: #8fb4ce;
+  font-size: 9px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #7cbbde28;
+}
+#dashboard .logbook-text {
+  white-space: pre-wrap;
+  font:
+    clamp(12px, 0.76vw, 15px)/1.9 Consolas,
+    monospace;
+  margin: 14px 0 18px;
+  color: #d2e9f8;
+}
+#dashboard .logbook-signoff {
+  color: #8ebad4;
+  font-size: 10px;
+}
+#dashboard .logbook-tail {
+  border-top: 1px solid #6da9de3c;
+  margin-top: 13px;
+  padding-top: 8px;
+  color: #73a4c6;
+}
+#dashboard .logbook-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #a1cde5;
+  font:
+    10px Consolas,
+    monospace;
+  margin-top: 10px;
+}
+#dashboard .logbook-editor input,
+#dashboard .logbook-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  color: #e0f3ff;
+  background: #061020aa;
+  border: 1px solid #71b7e35c;
+  border-radius: 0;
+  font:
+    12px/1.7 Consolas,
+    monospace;
+  padding: 8px 10px;
+}
+#dashboard .logbook-editor textarea {
+  min-height: 125px;
+  height: 21vh;
+  max-height: 35vh;
+  resize: vertical;
+}
+#dashboard .logbook-editor :is(input, textarea)::placeholder {
+  color: #7a9bb6;
+}
+#dashboard .logbook-feedback {
+  min-height: 1.5em;
+  font:
+    10px/1.5 Consolas,
+    monospace;
+  color: #8dbdd9;
+  margin: 8px 0;
+}
+#dashboard .logbook-editor-actions {
+  justify-content: flex-end;
+}
+#dashboard .logbook-editor button[type='submit'] {
+  border-color: #8bdcff9c;
+  color: #e2f6ff;
+  background: #408bdd30;
+}
+@media (max-width: 1100px) {
+  #dashboard.logbook-active .holo.right {
+    width: 90vw;
+    right: 5vw;
+    top: 54%;
+    transform: translateY(-50%);
+    box-sizing: border-box;
+  }
+  #dashboard.logbook-active .holo.left {
+    display: none;
+  }
+  #dashboard .logbook-layout {
+    grid-template-columns: 155px minmax(0, 1fr);
+    gap: 12px;
+  }
+  #dashboard .logbook-page {
+    padding-left: 12px;
+  }
+}
+@media (max-width: 560px) {
+  #dashboard .logbook-layout {
+    grid-template-columns: 1fr;
+  }
+  #dashboard .logbook-index {
+    flex-direction: row;
+    max-height: 90px;
+  }
+  #dashboard .logbook-panel .logbook-record {
+    width: 180px;
+  }
+  #dashboard .logbook-page {
+    border-left: 0;
+    padding-left: 0;
+    max-height: 30vh;
+  }
+  #dashboard .logbook-storage {
+    font-size: 8px;
+    letter-spacing: 0;
+    max-width: 130px;
+  }
+}

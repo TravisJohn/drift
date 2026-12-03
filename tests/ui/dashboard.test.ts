@@ -217,12 +217,19 @@ describe('DashboardOverlay', () => {
     overlay.close();
   });
 
-  it('shows the vessel, live readouts and the five tabs', () => {
+  it('shows the vessel, live readouts and the six tabs', () => {
     const text = document.getElementById('dashboard')?.textContent ?? '';
     expect(text).toContain(VESSEL_NAME);
     expect(text).toContain('Anchorage Point');
     const tabs = [...document.querySelectorAll('#dashboard .tab')].map((t) => t.textContent);
-    expect(tabs).toEqual(['1Navigation', '2Cameras', '3Ship', '4Tactical', '5Training']);
+    expect(tabs).toEqual([
+      '1Navigation',
+      '2Cameras',
+      '3Ship',
+      '4Tactical',
+      '5Training',
+      '6Logbook',
+    ]);
   });
 
   it('runs a cabin cycle from Ship and reflects live control state', () => {
@@ -300,6 +307,8 @@ describe('DashboardOverlay', () => {
     expect(overlay.activeTab).toBe('tactical');
     press('ArrowRight');
     expect(overlay.activeTab).toBe('training');
+    press('ArrowRight');
+    expect(overlay.activeTab).toBe('logbook');
     press('ArrowRight');
     expect(overlay.activeTab).toBe('navigation');
     (document.querySelectorAll('#dashboard .tab')[1] as HTMLElement).click();

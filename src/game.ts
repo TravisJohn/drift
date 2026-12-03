@@ -53,6 +53,7 @@ import { CinematicCamera } from './travel/cinematicCamera';
 import type { CameraPose } from './player/followCamera';
 import { PuzzleRegistry } from './learning/puzzleRegistry';
 import { VisualLearningLab } from './learning/visualLearningLab';
+import { TravellerLog } from './state/travellerLog';
 import { learningStationPose } from './world/ship/learningStation';
 import { PuzzleOverlay } from './ui/puzzleOverlay';
 import { NarrativeDirector } from './narrative/narrativeDirector';
@@ -104,13 +105,16 @@ export class Game {
   private readonly bridgeStudy =
     import.meta.env.DEV &&
     (new URLSearchParams(window.location.search).has('bridgeTheme') ||
-      new URLSearchParams(window.location.search).has('learning'));
+      new URLSearchParams(window.location.search).has('learning') ||
+      new URLSearchParams(window.location.search).has('logbook'));
   private readonly learningStudy =
     import.meta.env.DEV && new URLSearchParams(window.location.search).has('learning');
+  private readonly logbookStudy =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).has('logbook');
   private bridgeTheme: BridgeThemeId = this.bridgeStudy
     ? parseBridgeTheme(
         new URLSearchParams(window.location.search).get('bridgeTheme') ??
-          (this.learningStudy ? 'warm-retro' : null),
+          (this.learningStudy || this.logbookStudy ? 'warm-retro' : null),
       )
     : 'classic';
   private themeBuildMs = 0;
@@ -177,7 +181,8 @@ export class Game {
   private readonly pauseMenu = new PauseMenu();
 
   // --- Ship dashboard: bridge holo-table, forward view, ship hologram ---
-  private readonly dashboard = new DashboardOverlay();
+  private readonly travellerLog = new TravellerLog();
+  private readonly dashboard = new DashboardOverlay(this.travellerLog);
   // --- Tactical combat: a 2D fight on the hologram (src/combat) ---
   private readonly combatSounds = new CombatSounds();
   private readonly combat = new CombatOverlay({ audio: this.combatSounds });
@@ -416,7 +421,11 @@ export class Game {
 
     // The ship AI reacts to the journey; the director decides what it says.
     this.events.on('app:started', () => this.narrative.trigger('started'));
-    this.events.on('travel:departed', () => {
+    this.events.on('travel:departed', ({ destinationId }) => {
+      this.travellerLog.recordDeparture(
+        getLocation(this.shipState.locationId).name,
+        getLocation(destinationId).name,
+      );
       this.narrative.trigger('departed');
       this.warpIntercom.play('departed');
     });
@@ -424,6 +433,7 @@ export class Game {
       if (to === 'cruising') this.narrative.trigger('cruising');
     });
     this.events.on('travel:arrived', ({ destinationId }) => {
+      this.travellerLog.recordArrival(getLocation(destinationId).name);
       this.narrative.trigger('arrived');
       this.warpIntercom.play('arrived');
       // Vesper's distress beacon: point the player at the away mission.
@@ -496,9 +506,11 @@ export class Game {
     this.warningBeep.resume();
     this.combatSounds.resume();
     this.appState.start();
+    this.travellerLog.ensurePreface(getLocation(this.shipState.locationId).name);
     this.progress.dock(this.shipState.locationId);
     this.events.emit('app:started');
     if (this.learningStudy) this.openTerminal('terminal-lab');
+    else if (this.logbookStudy) this.openDashboard('logbook');
     // Dev shortcut while the climb is built (A1): `?ascent` drops straight
     // into the Hadal ascent so its feel can be tuned without the journey.
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ascent')) {
@@ -715,7 +727,7 @@ export class Game {
     this.powerCountdown.update(hearCabin ? this.cabinPower.voiceOffset : null);
     this.scene.environmentIntensity = gameConfig.rendering.environmentIntensity * level;
     this.ship.update(this.elapsed, level);
-    this.hologram.update(this.elapsed);
+    this.hologram.update(this.elapsed, this.reducedMotion.matches);
   }
 
   /** Freeze the simulation and show the pause menu (Esc, M7). */
@@ -1034,6 +1046,7 @@ export class Game {
     this.events.emit('player:modeChanged', this.playerMode.exitToRoaming());
     this.dashboardView = null;
     this.hologram.setHighlight(null);
+    this.hologram.group.visible = true;
     this.hologram.setPlacement(this.hologramAtTable);
     this.events.emit('dashboard:closed');
   }
@@ -1194,6 +1207,13 @@ export class Game {
       const strength = this.travelView.driftSpeed;
       this.camera.rotateZ(strength * 0.0028 * Math.sin(t * 18));
       this.camera.rotateX(strength * 0.0017 * Math.sin(t * 29 + 0.4));
+    }
+    if (this.dashboard.isOpen) {
+      this.hologram.frameInDashboard(
+        this.camera,
+        this.dashboard.activeTab === 'logbook',
+        window.innerWidth,
+      );
     }
     const view = chooseView({
       cinematic: false,

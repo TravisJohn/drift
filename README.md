@@ -17,7 +17,8 @@ Version 0.1.0 is a playable prototype.
 | Tactical and cockpit combat drills                          | Playable                                                                                                                 |
 | Vesper Station blackout away mission and companions         | Playable                                                                                                                 |
 | Browser save (docked location, Vesper progress, companions) | Playable                                                                                                                 |
-| Visual Learning Lab                                        | First beginner Pareto lesson and activity. See [docs/LEARNING-LAYER.md](docs/LEARNING-LAYER.md). |
+| Visual Learning Lab                                        | Ten beginner chart lessons and activities. See [docs/LEARNING-LAYER.md](docs/LEARNING-LAYER.md). |
+| Traveller's Log                                           | Personal notes, retained drafts and journey records in the blue holographic command deck. |
 | Touch and mobile controls                                   | Not supported                                                                                                            |
 
 ## Play
@@ -78,6 +79,29 @@ For a direct local preview, run `npm run dev:learning` or double-click
 `Explore-Learning-Lab.cmd`. Begin/Continue opens the station in the warm lab.
 The `?learning` shortcut is development-only. The command deck's **Training**
 tab also opens the lesson. No LLM, account, score history or backend is used.
+
+### Traveller's logbook
+
+At the bridge command deck, open **Logbook** (tab **6**). The archive uses
+an aged blue phosphor display, numbered records, local dates and a split index/reading
+view. Departure and arrival records appear as journeys happen. **New entry**
+opens a personal note; **Seal entry** adds it to the archive with the current
+location. An unfinished draft is retained when you switch tabs, close the
+dashboard or leave the page.
+
+The ship projection uses the actual exterior hull, modules, dish and engine
+geometry. It turns slowly beside the archive; a small, silent Python playback
+and signal display fill out the instruments. The code is decorative, labelled
+as playback, and is never executed. Reduced motion keeps the instruments still.
+On compact screens the archive takes priority over decorative instruments.
+
+The archive is saved in this browser on this device, separately from ship
+progress. If browser storage is unavailable, the screen reports session-only
+memory. No account, remote service or generated diary text is used.
+
+For a direct local look, run `npm run dev:logbook` or double-click
+`Explore-Traveller-Log.cmd`, then Begin/Continue. The `?logbook` development
+shortcut opens the warm bridge directly on the archive.
 
 ## Develop
 

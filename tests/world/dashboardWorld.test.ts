@@ -11,6 +11,7 @@ import {
 import { dashboardPose } from '../../src/travel/dashboardCamera';
 import { ShipHologram, hologramRooms, shipCentre } from '../../src/world/ship/shipHologram';
 import { validateLayout } from '../../src/world/ship/validateLayout';
+import { ShipExterior } from '../../src/world/space/shipExterior';
 
 describe('the dashboard holo-table in the layout', () => {
   const table = shipLayout.props.find((p) => p.id === 'dashboard');
@@ -63,6 +64,59 @@ describe('hologramRooms (the ship drawn in light)', () => {
 });
 
 describe('ShipHologram', () => {
+  it('projects the real exterior hull, without introducing lights or textures', () => {
+    const hologram = new ShipHologram(shipLayout);
+    const exterior = new ShipExterior(shipLayout);
+    const projection = hologram.group.getObjectByName('drift-exterior-projection')!;
+    const projectedHull = projection.children[0] as THREE.Mesh;
+    const physicalHull = exterior.group.children[0] as THREE.Mesh;
+    expect(Array.from(projectedHull.geometry.getAttribute('position').array)).toEqual(
+      Array.from(physicalHull.geometry.getAttribute('position').array),
+    );
+    projection.traverse((object) => {
+      expect(object).not.toBeInstanceOf(THREE.Light);
+      if (object instanceof THREE.Mesh) {
+        expect(object.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+        expect((object.material as THREE.MeshBasicMaterial).map).toBeNull();
+      }
+    });
+    hologram.dispose();
+    exterior.dispose();
+  });
+
+  it('fits the ship beside the archive after resize and restores it for other tabs', () => {
+    const hologram = new ShipHologram(shipLayout);
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 100);
+    camera.position.set(0, 1.9, -14);
+    camera.lookAt(0, 1.8, -40);
+    camera.updateMatrixWorld();
+    hologram.frameInDashboard(camera, true, 1920);
+    const screen = hologram.group.position.clone().project(camera);
+    expect((screen.x + 1) / 2).toBeCloseTo(0.35);
+    expect((1 - screen.y) / 2).toBeCloseTo(0.5);
+    expect(hologram.group.visible).toBe(true);
+    const wideScale = hologram.group.scale.x;
+    camera.aspect = 4 / 3;
+    camera.updateProjectionMatrix();
+    hologram.frameInDashboard(camera, true, 1200);
+    expect(hologram.group.scale.x).toBeLessThan(wideScale);
+    hologram.frameInDashboard(camera, true, 800);
+    expect(hologram.group.visible).toBe(false);
+    hologram.frameInDashboard(camera, false, 800);
+    expect(hologram.group.visible).toBe(true);
+    hologram.dispose();
+  });
+
+  it('keeps the projection still when reduced motion is requested', () => {
+    const hologram = new ShipHologram(shipLayout);
+    const spin = hologram.group.children[0]!;
+    hologram.update(0, true);
+    const before = spin.rotation.y;
+    hologram.update(20, true);
+    expect(spin.rotation.y).toBe(before);
+    hologram.dispose();
+  });
+
   it('highlights one compartment at a time and can clear it', () => {
     const hologram = new ShipHologram(shipLayout);
     hologram.setHighlight('cryo');

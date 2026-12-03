@@ -7,7 +7,8 @@
  */
 import type { DashboardData } from '../dashboardModel';
 
-export type DashboardTabId = 'navigation' | 'cameras' | 'ship' | 'tactical' | 'training';
+export type DashboardTabId =
+  'navigation' | 'cameras' | 'ship' | 'tactical' | 'training' | 'logbook';
 
 export interface DashboardPanel {
   readonly id: DashboardTabId;
@@ -24,6 +25,8 @@ export interface DashboardPanel {
   activate(): void;
   /** The tab has just been brought to the front. */
   show(): void;
+  /** Release timers or flush an unfinished draft when the overlay closes. */
+  dispose?(): void;
 }
 
 /** Create an element with an optional class and text. */

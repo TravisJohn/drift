@@ -4,6 +4,8 @@
 import { Game } from './game';
 import './ui/styles.css';
 import './ui/learning/terminal.css';
+import './ui/dashboard/logbook.css';
+import './ui/dashboard/deck.css';
 
 function bootstrap(): void {
   const container = document.getElementById('app');
