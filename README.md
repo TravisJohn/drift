@@ -43,8 +43,9 @@ Open `http://localhost:5173`. On Windows, `Play-DRIFT.cmd` installs dependencies
 Run `npm run dev:retro`, or double-click `Explore-Warm-Retro.cmd`, to start
 directly on the bridge. Press **Esc**, choose **Classic** or **Warm Retro**
 under **Ship interior study**, then **Resume** to compare from the same
-position. Warm Retro covers the bridge, main hallway and Visual Learning Lab. This development-only
-trial does not save a theme preference or change the public build's default appearance. See
+position. Warm Retro is the normal local and production appearance for the bridge,
+main hallway and Visual Learning Lab. The development comparison does not save
+a theme preference; the other rooms retain their existing appearance. See
 [the visual theme brief](docs/VISUAL-THEMES.md) for the three reference looks
 and the remaining playtest and performance checks.
 
