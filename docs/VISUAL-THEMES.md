@@ -175,8 +175,10 @@ is `http://127.0.0.1:5173/?bridgeTheme=warm-retro` (use the port Vite prints if
 this study. **Esc > Ship interior study** offers Classic and Warm Retro;
 choose one, then Resume to inspect it from the same position.
 
-The study controls and URL override are development-only. Normal startup
-and production keep the existing appearance. Choices are session-only; the
+The study controls and URL override are development-only. Following production
+rollout on 4 December, normal startup and production select Warm Retro for the
+bridge, hallway and lab. The remaining rooms keep their existing appearance.
+Development comparison choices are session-only; the
 future saved-preference system remains planned. Only Classic and Warm Retro
 are implemented. Both alternative concepts remain recorded above.
 
