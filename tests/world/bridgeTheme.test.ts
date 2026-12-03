@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { shipLayout } from '../../src/content/shipLayout';
-import { WARM_RETRO, parseBridgeTheme } from '../../src/config/interiorThemes';
+import { WARM_RETRO, initialBridgeTheme, parseBridgeTheme } from '../../src/config/interiorThemes';
 import { generatePanelTextureData } from '../../src/rendering/panelTextures';
 import { retroInstrumentPixels } from '../../src/rendering/retroInstruments';
 import { buildShip, type ShipWorld } from '../../src/world/ship/shipBuilder';
@@ -174,6 +174,15 @@ describe('Warm Retro bridge and hallway study', () => {
 });
 
 describe('bridge study inputs and instruments', () => {
+  it('uses Warm Retro on production startup, regardless of development query parameters', () => {
+    for (const value of [null, 'classic', 'warm-retro', 'wrong'])
+      expect(initialBridgeTheme(value, false)).toBe('warm-retro');
+  });
+  it('uses the same default locally and keeps explicit Classic comparison available', () => {
+    expect(initialBridgeTheme(null, true)).toBe('warm-retro');
+    expect(initialBridgeTheme('classic', true)).toBe('classic');
+    expect(initialBridgeTheme('warm-retro', true)).toBe('warm-retro');
+  });
   it('falls back to Classic for unimplemented or invalid themes', () => {
     for (const value of [null, 'quiet-research', 'working-freighter', '', 'wrong'])
       expect(parseBridgeTheme(value)).toBe('classic');
