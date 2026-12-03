@@ -14,7 +14,7 @@ import { GameLoop } from './core/loop';
 import { EventBus } from './core/events';
 import { InputManager } from './core/input';
 import { gameConfig } from './config/gameConfig';
-import { parseBridgeTheme, type BridgeThemeId } from './config/interiorThemes';
+import { initialBridgeTheme, type BridgeThemeId } from './config/interiorThemes';
 import type { ArtSurface } from './content/artManifest';
 import type { SurfaceArt } from './art/surfaceArt';
 import { DroneController } from './player/droneController';
@@ -111,12 +111,10 @@ export class Game {
     import.meta.env.DEV && new URLSearchParams(window.location.search).has('learning');
   private readonly logbookStudy =
     import.meta.env.DEV && new URLSearchParams(window.location.search).has('logbook');
-  private bridgeTheme: BridgeThemeId = this.bridgeStudy
-    ? parseBridgeTheme(
-        new URLSearchParams(window.location.search).get('bridgeTheme') ??
-          (this.learningStudy || this.logbookStudy ? 'warm-retro' : null),
-      )
-    : 'classic';
+  private bridgeTheme: BridgeThemeId = initialBridgeTheme(
+    new URLSearchParams(window.location.search).get('bridgeTheme'),
+    import.meta.env.DEV,
+  );
   private themeBuildMs = 0;
   private readonly surfaceArt = new Map<ArtSurface, SurfaceArt>();
 
