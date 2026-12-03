@@ -2233,3 +2233,16 @@ Decided with the author (PRD section 11, Fight):
   rendering acceptance and target-hardware performance measurement remain
   separate from these automated checks. Check GitHub CI and Vercel deployment
   status for the resulting release commit after pushing.
+
+## 2026-12-04 - Correct the production interior default
+
+- Investigating the report of the previous appearance confirmed that production
+  served the latest 0f25a1f assets, while game startup still selected Classic
+  outside the development study. This was a rollout setting, not CDN delay.
+- Select the approved Warm Retro bridge, hallway and lab for normal startup in
+  both development and production. Keep explicit Classic comparison confined
+  to development. Other rooms retain their existing materials and lighting.
+- Add startup-selection regression coverage for production, development and
+  query overrides. Focused theme, doorway, station, dashboard and logbook checks
+  pass (68 tests / 5 files), as does the production build. The blue archive and
+  real exterior projection remain included in the release.
