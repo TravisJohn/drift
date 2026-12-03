@@ -86,7 +86,7 @@ export const shipLayout: ShipLayout = {
   rooms: [
     { id: 'bridge', name: 'Bridge', minX: -5, maxX: 5, minZ: -16, maxZ: -10 },
     { id: 'corridor', name: 'Main Corridor', minX: -1.5, maxX: 1.5, minZ: -10, maxZ: 6 },
-    { id: 'lab', name: 'Science Lab', minX: -9.5, maxX: -1.5, minZ: -8, maxZ: -2 },
+    { id: 'lab', name: 'Visual Learning Lab', minX: -9.5, maxX: -1.5, minZ: -8, maxZ: -2 },
     { id: 'cargo', name: 'Cargo Bay', minX: 1.5, maxX: 9.5, minZ: -8, maxZ: -2 },
     { id: 'cryo', name: 'Cryo Bay', minX: -9.5, maxX: -1.5, minZ: 0, maxZ: 6 },
     { id: 'engineering', name: 'Engineering', minX: -5, maxX: 5, minZ: 6, maxZ: 14 },

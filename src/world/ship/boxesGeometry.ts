@@ -19,6 +19,56 @@ export interface WorldBox {
   readonly size: Vec3;
 }
 
+/**
+ * Room slabs extend under their walls, so neighbouring slabs overlap.
+ * Render each part of a coplanar deck just once to avoid depth fighting at
+ * doorways. Collision keeps the original slabs. Earlier boxes own shared
+ * areas; cutting rectangles preserves their full union and world-space UVs.
+ * Call separately for the floor and ceiling, whose slabs share one height.
+ */
+export function disjointDeckBoxes(boxes: readonly WorldBox[]): WorldBox[] {
+  type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
+  const bounds = (box: WorldBox): Rect => ({
+    minX: box.center.x - box.size.x / 2,
+    maxX: box.center.x + box.size.x / 2,
+    minZ: box.center.z - box.size.z / 2,
+    maxZ: box.center.z + box.size.z / 2,
+  });
+  const occupied: Rect[] = [];
+  const result: WorldBox[] = [];
+  for (const box of boxes) {
+    const original = bounds(box);
+    let pieces = [original];
+    for (const other of occupied) {
+      pieces = pieces.flatMap((piece) => {
+        const minX = Math.max(piece.minX, other.minX);
+        const maxX = Math.min(piece.maxX, other.maxX);
+        const minZ = Math.max(piece.minZ, other.minZ);
+        const maxZ = Math.min(piece.maxZ, other.maxZ);
+        if (minX >= maxX || minZ >= maxZ) return [piece];
+        return [
+          { ...piece, maxX: minX },
+          { ...piece, minX: maxX },
+          { minX, maxX, minZ: piece.minZ, maxZ: minZ },
+          { minX, maxX, minZ: maxZ, maxZ: piece.maxZ },
+        ].filter((rect) => rect.maxX - rect.minX > 1e-8 && rect.maxZ - rect.minZ > 1e-8);
+      });
+    }
+    for (const piece of pieces) {
+      result.push({
+        center: {
+          x: (piece.minX + piece.maxX) / 2,
+          y: box.center.y,
+          z: (piece.minZ + piece.maxZ) / 2,
+        },
+        size: { x: piece.maxX - piece.minX, y: box.size.y, z: piece.maxZ - piece.minZ },
+      });
+    }
+    occupied.push(original);
+  }
+  return result;
+}
+
 export interface BoxesGeometryOptions {
   /**
    * Split every face so no cell is larger than this many metres. Omit for
@@ -30,6 +80,8 @@ export interface BoxesGeometryOptions {
    * underside; everything else needs all six.
    */
   readonly faces?: 'all' | 'top' | 'bottom';
+  /** Partition surfaces without duplicating shared walls or changing collision. */
+  readonly includeFace?: (center: Vec3, normal: Vec3) => boolean;
 }
 
 type Axis = readonly [number, number, number];
@@ -84,6 +136,18 @@ export function buildBoxesGeometry(
       const hn = Math.abs(dot(face.n, half));
       const hu = Math.abs(dot(face.u, half));
       const hv = Math.abs(dot(face.v, half));
+      if (
+        options.includeFace &&
+        !options.includeFace(
+          {
+            x: center[0] + face.n[0] * hn,
+            y: center[1] + face.n[1] * hn,
+            z: center[2] + face.n[2] * hn,
+          },
+          { x: face.n[0], y: face.n[1], z: face.n[2] },
+        )
+      )
+        continue;
       const cellsU = Math.max(1, Math.ceil((2 * hu) / maxCell));
       const cellsV = Math.max(1, Math.ceil((2 * hv) / maxCell));
       const first = positions.length / 3;

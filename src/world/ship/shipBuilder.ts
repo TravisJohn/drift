@@ -34,7 +34,7 @@ import {
   type PanelTextures,
   createPanelTextures,
 } from '../../rendering/panelTextures';
-import { buildBoxesGeometry } from './boxesGeometry';
+import { buildBoxesGeometry, disjointDeckBoxes } from './boxesGeometry';
 import {
   type BakeLight,
   bakeVertexLight,
@@ -44,6 +44,8 @@ import {
 } from './bakedLighting';
 import { type TrimBox, type TrimRole, buildTrimBoxes } from './trim';
 import { type FrameGlow, buildFrames } from './frames';
+import { WARM_RETRO, type BridgeThemeId, type InteriorTheme } from '../../config/interiorThemes';
+import { buildLearningStation } from './learningStation';
 
 /** One axis-aligned box with a material role. */
 export interface ShipBox {
@@ -98,6 +100,8 @@ const ROOM_ACCENT: Record<string, number> = {
   engineering: 0xff8a3d,
 };
 const DEFAULT_ACCENT = 0x5cc4dc;
+/** Current rollout: the bridge, hallway and first learning room. */
+const THEMED_ROOMS = new Set(['bridge', 'corridor', 'lab']);
 
 const ROOM_LIGHT_INTENSITY = 11;
 const AMBIENT_INTENSITY = 0.3;
@@ -111,21 +115,29 @@ function fixtureMaterial(emissive: number, emissiveIntensity: number): THREE.Mes
   return material;
 }
 
-function createTrimMaterial(role: TrimRole, roomId: string | undefined): THREE.Material {
-  const accent = ROOM_ACCENT[roomId ?? ''] ?? DEFAULT_ACCENT;
+function createTrimMaterial(
+  role: TrimRole,
+  roomId: string | undefined,
+  theme?: InteriorTheme,
+): THREE.Material {
+  const accent = theme?.accent ?? ROOM_ACCENT[roomId ?? ''] ?? DEFAULT_ACCENT;
   switch (role) {
     case 'baseboard':
     case 'cove':
     case 'frame':
     case 'rib':
-      return new THREE.MeshStandardMaterial({ color: 0x20252d, roughness: 0.45, metalness: 0.75 });
+      return new THREE.MeshStandardMaterial({
+        color: theme?.trim ?? 0x20252d,
+        roughness: theme ? 0.82 : 0.45,
+        metalness: theme ? 0.12 : 0.75,
+      });
     case 'guideLight':
       // A faint line at ankle height: guides the eye down long rooms.
       return fixtureMaterial(accent, gameConfig.interior.guideLightLevel);
     case 'accent':
       return fixtureMaterial(accent, gameConfig.interior.ribLightLevel);
     case 'doorLight':
-      return fixtureMaterial(0x8fe6ff, 1.5);
+      return fixtureMaterial(theme?.light ?? 0x8fe6ff, 1.5);
     case 'glass':
       // Barely there: a cool tint and a reflection, so a window reads as
       // glazed instead of as a hole in the wall.
@@ -260,7 +272,7 @@ function lightColor(hex: number, intensity: number): readonly [number, number, n
 }
 
 /** The room lights as data: one per room, three along a long corridor. */
-export function buildRoomLights(layout: ShipLayout): BakeLight[] {
+export function buildRoomLights(layout: ShipLayout, theme?: InteriorTheme): BakeLight[] {
   const lights: BakeLight[] = [];
   const y = layout.ceilingHeight - 0.5;
   for (const room of layout.rooms) {
@@ -269,7 +281,10 @@ export function buildRoomLights(layout: ShipLayout): BakeLight[] {
     const w = room.maxX - room.minX;
     const d = room.maxZ - room.minZ;
     const base = {
-      color: lightColor(ROOM_LIGHT[room.id] ?? 0xcfd8e3, ROOM_LIGHT_INTENSITY),
+      color: lightColor(
+        THEMED_ROOMS.has(room.id) && theme ? theme.light : (ROOM_LIGHT[room.id] ?? 0xcfd8e3),
+        ROOM_LIGHT_INTENSITY,
+      ),
       distance: Math.max(w, d) * 1.5,
       decay: 1.5,
       softRadius: 1.4,
@@ -293,11 +308,16 @@ export function buildRoomLights(layout: ShipLayout): BakeLight[] {
  * The glow each rib's light strip throws on the wall and floor around it:
  * small, short-range lights in the room's colour, baked like the rest.
  */
-export function buildAccentLights(glows: readonly FrameGlow[]): BakeLight[] {
+export function buildAccentLights(glows: readonly FrameGlow[], theme?: InteriorTheme): BakeLight[] {
   const cfg = gameConfig.interior;
   return glows.map((glow) => ({
     position: glow.position,
-    color: lightColor(ROOM_ACCENT[glow.roomId] ?? DEFAULT_ACCENT, cfg.ribGlowIntensity),
+    color: lightColor(
+      THEMED_ROOMS.has(glow.roomId) && theme
+        ? theme.accent
+        : (ROOM_ACCENT[glow.roomId] ?? DEFAULT_ACCENT),
+      cfg.ribGlowIntensity,
+    ),
     distance: cfg.ribGlowReach,
     decay: 2,
     softRadius: 0.6,
@@ -306,22 +326,61 @@ export function buildAccentLights(glows: readonly FrameGlow[]): BakeLight[] {
 }
 
 /** Build the renderable ship. Throws on invalid layout content (fail loud). */
-export function buildShip(layout: ShipLayout): ShipWorld {
+export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'classic'): ShipWorld {
   const problems = validateLayout(layout);
   if (problems.length > 0) {
     throw new Error(`Ship layout is invalid:\n- ${problems.join('\n- ')}`);
   }
 
   const cfg = gameConfig.rendering;
+  const theme = bridgeTheme === 'warm-retro' ? WARM_RETRO : undefined;
+  const bridge = layout.rooms.find((room) => room.id === 'bridge');
+  const themedRooms = layout.rooms.filter((room) => THEMED_ROOMS.has(room.id));
+  const inThemedRoom = (point: Vec3, margin = 0): boolean =>
+    themedRooms.some(
+      (room) =>
+        point.x > room.minX - margin &&
+        point.x < room.maxX + margin &&
+        point.z > room.minZ - margin &&
+        point.z < room.maxZ + margin,
+    );
+  // Test which room a face sees, not which room its wall box belongs to.
+  // Side rooms keep their own wall finish on the reverse of shared bulkheads.
+  const themedFace = (center: Vec3, normal: Vec3): boolean =>
+    inThemedRoom({
+      x: center.x + normal.x * 0.2,
+      y: center.y,
+      z: center.z + normal.z * 0.2,
+    });
   const group = new THREE.Group();
   const colliders: BoxCollider[] = [];
   const textures: PanelTextures[] = [];
+  const propTextures: THREE.Texture[] = [];
   const pulses: GlowPulse[] = [];
   const cabinFixtures = new Map<THREE.MeshStandardMaterial, number>();
   const cabinLevel = { value: 1 };
   const lightWaver = { value: 1 };
   const frames = buildFrames(layout, gameConfig.interior.frameSpacing);
-  const roomLights = [...buildRoomLights(layout), ...buildAccentLights(frames.glows)];
+  const roomLights = [...buildRoomLights(layout, theme), ...buildAccentLights(frames.glows, theme)];
+  const practicals =
+    theme && bridge
+      ? [-1, 1].map((side) =>
+          vec3(
+            (bridge.minX + bridge.maxX) / 2 + side * (bridge.maxX - bridge.minX) * 0.37,
+            layout.ceilingHeight * 0.57,
+            bridge.minZ + layout.wallThickness / 2 + 0.13,
+          ),
+        )
+      : [];
+  for (const position of practicals)
+    roomLights.push({
+      position,
+      color: lightColor(theme!.light, 3),
+      distance: 3.6,
+      decay: 2,
+      softRadius: 0.35,
+      wavers: false,
+    });
 
   /** Light a mesh from the room lights, shadowed by the ship's own boxes. */
   const patched = new Set<THREE.Material>();
@@ -372,22 +431,50 @@ export function buildShip(layout: ShipLayout): ShipWorld {
       },
     );
     textures.push(panels);
-    const mesh = new THREE.Mesh(
-      buildBoxesGeometry(structure[kind], surface.tileSize, {
+    const surfaceBoxes = kind === 'wall' ? structure[kind] : disjointDeckBoxes(structure[kind]);
+    for (const themed of theme && themedRooms.length ? [false, true] : [false]) {
+      let maps = panels;
+      if (themed && kind === 'wall') {
+        maps = createPanelTextures(
+          kind,
+          cfg.wallTextureSize,
+          101 + index,
+          {
+            sill: layout.windowBottom / SURFACES.wall.tileSize,
+            head: layout.windowTop / SURFACES.wall.tileSize,
+          },
+          theme!.wallPaint,
+        );
+        textures.push(maps);
+      }
+      const geometry = buildBoxesGeometry(surfaceBoxes, surface.tileSize, {
         maxCell: cfg.lightCellSize,
         faces: surface.faces,
-      }),
-      new THREE.MeshStandardMaterial({
-        color: surface.color,
-        map: panels.map,
-        normalMap: panels.normalMap,
-        roughness: PANEL_FINISH[kind].roughness,
-        metalness: PANEL_FINISH[kind].metalness,
-      }),
-    );
-    group.add(mesh);
-    lit.push(mesh);
-    surfaceMaterials.set(kind, mesh.material);
+        ...(theme && themedRooms.length
+          ? { includeFace: (center: Vec3, normal: Vec3) => themedFace(center, normal) === themed }
+          : {}),
+      });
+      const mesh = new THREE.Mesh(
+        geometry,
+        new THREE.MeshStandardMaterial({
+          color: themed
+            ? kind === 'floor'
+              ? theme!.floor
+              : kind === 'ceiling'
+                ? theme!.ceiling
+                : 0xffffff
+            : surface.color,
+          map: maps.map,
+          normalMap: maps.normalMap,
+          roughness: themed ? theme!.wallRoughness : PANEL_FINISH[kind].roughness,
+          metalness: themed ? theme!.wallMetalness : PANEL_FINISH[kind].metalness,
+        }),
+      );
+      mesh.name = `surface:${kind}:${themed ? 'warm-retro' : 'classic'}`;
+      group.add(mesh);
+      lit.push(mesh);
+      if (!themed) surfaceMaterials.set(kind, mesh.material);
+    }
   });
 
   // Extend each seal outward so a collision with nearby equipment cannot
@@ -416,22 +503,25 @@ export function buildShip(layout: ShipLayout): ShipWorld {
     readonly role: TrimRole;
     readonly roomId: string | undefined;
     readonly boxes: TrimBox[];
+    readonly themed: boolean;
   }
   const trimGroups = new Map<string, TrimGroup>();
   for (const box of [...buildTrimBoxes(layout, structure.wall), ...frames.boxes]) {
+    const themed =
+      !!theme && (box.roomId ? THEMED_ROOMS.has(box.roomId) : inThemedRoom(box.center, 0.01));
     const roomId = PER_ROOM_TRIM.includes(box.role) ? box.roomId : undefined;
-    const key = `${box.role}|${roomId ?? ''}`;
-    const entry: TrimGroup = trimGroups.get(key) ?? { role: box.role, roomId, boxes: [] };
+    const key = `${box.role}|${roomId ?? ''}|${themed}`;
+    const entry: TrimGroup = trimGroups.get(key) ?? { role: box.role, roomId, boxes: [], themed };
     entry.boxes.push(box);
     trimGroups.set(key, entry);
   }
-  for (const { role, roomId, boxes } of trimGroups.values()) {
-    const material = createTrimMaterial(role, roomId);
+  for (const { role, roomId, boxes, themed } of trimGroups.values()) {
+    const material = createTrimMaterial(role, roomId, themed ? theme : undefined);
     const mesh = new THREE.Mesh(
       buildBoxesGeometry(boxes, 1, { maxCell: cfg.lightCellSize * 2 }),
       material,
     );
-    mesh.name = roomId ? `trim:${role}:${roomId}` : `trim:${role}`;
+    mesh.name = roomId ? `trim:${role}:${roomId}` : `trim:${role}${themed ? ':warm-retro' : ''}`;
     group.add(mesh);
     if (BAKED_TRIM.includes(role)) lit.push(mesh);
     if (role === 'accent' && material instanceof THREE.MeshStandardMaterial) {
@@ -448,10 +538,47 @@ export function buildShip(layout: ShipLayout): ShipWorld {
       });
     }
   }
+  if (theme && practicals.length) {
+    const housings = new THREE.Mesh(
+      buildBoxesGeometry(
+        practicals.map((position) => ({
+          center: { ...position, z: position.z - 0.06 },
+          size: vec3(0.25, 0.43, 0.13),
+        })),
+        1,
+      ),
+      new THREE.MeshStandardMaterial({ color: theme.trim, roughness: 0.8, metalness: 0.15 }),
+    );
+    housings.name = 'bridge:practical-housings';
+    group.add(housings);
+    lit.push(housings);
+    const lenses = fixtureMaterial(theme.light, 1.3);
+    const lensMesh = new THREE.Mesh(
+      buildBoxesGeometry(
+        practicals.map((position) => ({
+          center: position,
+          size: vec3(0.15, 0.3, 0.035),
+        })),
+        1,
+      ),
+      lenses,
+    );
+    lensMesh.name = 'bridge:practical-lenses';
+    cabinFixtures.set(lenses, 1.3);
+    group.add(lensMesh);
+  }
   for (const mesh of lit) bake(mesh);
 
   layout.props.forEach((prop, index) => {
-    const visual = buildPropVisual(prop.kind, prop.size, index * 1.7, prop.instrument);
+    const visual = buildPropVisual(
+      prop.kind,
+      prop.size,
+      index * 1.7,
+      prop.instrument,
+      THEMED_ROOMS.has(prop.roomId) ? theme : undefined,
+    );
+    propTextures.push(...(visual.textures ?? []));
+    visual.group.name = `prop:${prop.roomId}:${prop.id ?? index}`;
     visual.group.position.set(prop.center.x, prop.center.y, prop.center.z);
     group.add(visual.group);
     visual.group.traverse((obj) => {
@@ -461,6 +588,18 @@ export function buildShip(layout: ShipLayout): ShipWorld {
     });
     pulses.push(...visual.pulses);
   });
+
+  const learningTerminal = layout.props.find((prop) => prop.id === 'terminal-lab');
+  if (learningTerminal) {
+    const station = buildLearningStation();
+    station.group.position.set(
+      learningTerminal.center.x,
+      learningTerminal.center.y,
+      learningTerminal.center.z,
+    );
+    group.add(station.group);
+    cabinFixtures.set(station.glow, 0.8);
+  }
 
   // A dim base so nothing is ever pure black; all other room light is baked.
   group.add(new THREE.AmbientLight(0x1c2432, AMBIENT_INTENSITY));
@@ -475,7 +614,8 @@ export function buildShip(layout: ShipLayout): ShipWorld {
     const stripLength = (along === 'z' ? d : w) * 0.55;
     const stripMaterial = new THREE.MeshStandardMaterial({
       color: 0x10151c,
-      emissive: ROOM_LIGHT[room.id] ?? 0xcfd8e3,
+      emissive:
+        THEMED_ROOMS.has(room.id) && theme ? theme.light : (ROOM_LIGHT[room.id] ?? 0xcfd8e3),
       emissiveIntensity: STRIP_GLOW,
       roughness: 0.4,
     });
@@ -487,6 +627,7 @@ export function buildShip(layout: ShipLayout): ShipWorld {
       stripMaterial,
     );
     strip.position.set(cx, layout.ceilingHeight - 0.03, cz);
+    strip.name = `fixture:${room.id}`;
     cabinFixtures.set(stripMaterial, STRIP_GLOW);
     group.add(strip);
     if (room.id === 'cryo') {
@@ -542,6 +683,7 @@ export function buildShip(layout: ShipLayout): ShipWorld {
     dispose() {
       disposeObject3D(group);
       for (const t of textures) t.dispose();
+      for (const t of propTextures) t.dispose();
     },
   };
 }

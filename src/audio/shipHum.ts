@@ -135,6 +135,10 @@ export class ShipHum {
     airFilter.frequency.setTargetAtTime(mix.airCutoffHz, now, SMOOTHING * 3);
   }
 
+  suspend(): void {
+    void this.graph?.context.suspend().catch(() => undefined);
+  }
+
   dispose(): void {
     if (!this.graph) return;
     this.graph.context.close().catch((error: unknown) => {

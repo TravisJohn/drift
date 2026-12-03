@@ -1986,3 +1986,173 @@ Decided with the author (PRD section 11, Fight):
 - Measured on the Intel P630, 1024x768, shown vs hidden over eight swaps:
   about 0.24 ms a frame. 28 meshes (the model test allows 30).
 - Tests: 1 new (the visor brightens while aiming), 953 in all.
+
+## 2026-12-03 - Warm Retro bridge exploration
+
+- Author selected Warm Retro from a generated three-view interior study;
+  Quiet Research and Working Freighter are retained for future player
+  preferences. Reference and staged plan: `docs/VISUAL-THEMES.md`.
+- Local bridge trial: cream painted wall texture, putty trim, warm floor
+  and ceiling, amber room/rib lighting, two amber practicals with baked
+  illumination, cream/orange consoles and holo-table, orange seat, physical
+  switches and original green helm/power/comms instrument artwork. Existing
+  cyan navigation hologram and drone are retained.
+- Partitioned the bridge surfaces by which room each face looks into, so
+  the reverse of its shared bulkhead stays Classic. No changes to layout,
+  movement colliders, mission rules or saves.
+- `npm run dev:retro` / `Explore-Warm-Retro.cmd` opens the bridge study.
+  Esc offers a temporary Classic/Warm Retro comparison. Switching builds
+  replacement visuals while paused and disposes the old world; progress,
+  controllers, travel and power state stay in place. Player preference
+  persistence and other rooms remain later work.
+- Normal startup and production retain Classic. New theme values live in
+  `src/config/interiorThemes.ts`; generated instrument maps are owned by
+  the ship world and released when it is replaced.
+- Automated preview could not reach the local server. Live visual review,
+  dimming/warp playtest, repeated-switch GPU measurements and Intel P630
+  frame budget remain pending; no visual/performance approval is claimed.
+- The environment refused branch creation (read-only Git metadata). Work
+  is uncommitted on `experiment/hadal-ascent`; no merge, push or deployment.
+- Validation: all 964 tests across 85 files pass with four workers, as do
+  ESLint, the TypeScript/production build and formatting on changed code.
+
+## 2026-12-03 - Warm Retro hallway and doorway seam fix
+
+- Author played and approved the bridge direction, then requested the same
+  finish in the main hallway. Extended the cream wall palette, warm floor
+  and ceiling, putty trim and amber ceiling/guide/rib illumination into the
+  corridor. Shared bulkheads retain the side rooms' original wall finishes
+  on their reverse faces. The pause menu now calls this Ship interior study.
+- Traced the screenshot's jagged threshold patches to padded room slabs
+  overlapping at the same floor elevation. Floor and ceiling render boxes
+  now subtract already-covered rectangles before meshing. This removes
+  duplicate coplanar surfaces in both appearances while preserving deck
+  coverage, world-space UV alignment and the original collision boxes.
+  Geometry stays merged into the existing surface meshes.
+- Added regression checks for complete deck coverage without overlap and
+  single floor/ceiling ray hits across the bridge doorway, plus hallway
+  lighting and side-room wall isolation checks.
+- Validation: all 967 tests across 86 files pass with four workers, plus
+  ESLint, TypeScript/production build, changed-code formatting and diff checks.
+  The automated browser could not find the local preview tab; hallway visual
+  review, in-motion seam verification and P630 measurements remain pending.
+- Changes remain local and uncommitted; nothing merged, pushed or deployed.
+
+## 2026-12-03 - First Visual Learning Lab
+
+- Converted the science lab into the first learning room. Kept its stable
+  `lab` / `terminal-lab` ids and collision layout, added Warm Retro surfaces
+  to the interior study, and placed a three-mesh cyan chart projector above
+  the west-wall terminal. No extra realtime lights or post-processing.
+- Replaced the registered placeholder with `ParetoPuzzle`: a Station welcome,
+  three manually advanced Learn steps and one Activity. Original fictional
+  maintenance counts are 44, 24, 16, 10 and 6; the cumulative line is calculated
+  against the percentage axis. The activity accepts two chart selections,
+  offers hints and retries, and explains the correct combined share of 68%.
+- Added authored streaming computer messages, instant reveal and reduced-motion
+  support. No LLM, backend, new question bank, scores or learning-save state.
+  Updated narrative lines to avoid falsely saying a learning session was saved.
+- The holographic panel leaves the ship visible around it. Lab entry eases
+  the camera towards the projector; closing restores roaming without moving
+  the drone to another location. Ship animation and audio loops continue.
+  Keyboard focus stays in the station, with mouse exit and Escape available.
+- The command deck Training entry also works and retains the bridge camera.
+  `npm run dev:learning` / `Explore-Learning-Lab.cmd` opens `?learning` for a
+  direct local preview. Begin/Continue starts beside the station and opens it;
+  this shortcut is development-only.
+- Live browser playtest: all Learn steps, wrong chart selection and retry,
+  correct answer and explanation, explicit return, Escape and E reopening.
+  Inspected at 1280x720 and 1024x768; tightened the panel so the main controls
+  stay visible. Restored the browser's default viewport and left the preview
+  open on the welcome screen. Browser error log was empty.
+- Validation: 980 tests / 89 files pass with four workers; lint,
+  TypeScript/production build, changed-code formatting and diff checks pass.
+  Entry/exit integration verifies no music-loop restart or stop; audible
+  continuity and P630 frame-time measurement still need author review.
+- Documentation updated in README.md and docs/LEARNING-LAYER.md. Work remains
+  local and uncommitted; nothing merged, pushed or deployed.
+
+## 2026-12-03 - Phosphor learning terminal integrated
+
+- Integrated the approved holographic prototype into the live learning station:
+  local original dot-matrix font, faded phosphor green, amber chart line,
+  scanlines, worn edges, angled side projections and a cream hardware desk.
+  The existing ship renderer supplies the background; no second scene or
+  renderer is created, and station entry/exit retains the existing audio flow.
+- Ship and drone schematics now accompany read-only live cabin power, phase,
+  pod count, terminal, position, altitude, speed, tether strain and companion
+  readings. Ambient traces and schematic artwork remain decorative references.
+- Added Projection and Screen age sliders, Room view/Restore projection and
+  Test signal. Controls are session-only. Occasional brief local signal tears
+  leave lesson data untouched, defer while controls are being operated, respect
+  reduced motion and stop in hidden tabs. Closing removes all signal timers,
+  telemetry polling and event listeners.
+- Preserved the three beginner Learn steps and single Pareto activity. Shortened
+  the question and kept computer guidance and action buttons outside the chart's
+  scroll region so hints and feedback remain visible on compact desktop screens.
+- Browser verification covered an incorrect answer, hint, corrected answer,
+  the 68% explanation, Room view/restore, explicit return, Escape and E reopening.
+  Inspected at 1280x720 and 1024x768; restored the default viewport and left the
+  integrated welcome station open. The browser error log was empty.
+- Validation: 985 tests / 90 files pass using four thread workers, plus the
+  TypeScript/production build, ESLint, changed-code formatting and diff checks.
+  Audible continuity and P630 frame-time measurement still need author review.
+- Updated README.md, docs/LEARNING-LAYER.md and the prototype notes. Changes
+  remain local and uncommitted; nothing merged, pushed or deployed.
+
+## 2026-12-03 - Ten-chart archive and quiet background tabs
+
+- Expanded the same lab to ten displays: Pareto, learning curve, confusion
+  matrix, ROC, precision-recall, residual, box plot, correlation heatmap,
+  calibration and permutation feature importance. Direct selection and
+  Previous/Next controls stay inside the projection; the registry id and
+  room/command-deck entry points remain compatible.
+- Each chart has three introductory explanations and one original activity
+  using fictional space data. Pareto retains two selectable bars; the other
+  nine use a single answer with hint, retry and a final explanation. Numeric
+  SVG scales, legends, references and screen-reader descriptions come from
+  typed content. No model service, external content or saved scores added.
+- Switching charts unmounts the old activity and cancels its streaming timer.
+  Closing the lab still returns to the existing ship. The selector participates
+  in keyboard focus handling and automatic signal effects defer around it.
+  Kept guidance/actions outside the chart scroll region and fitted new SVGs
+  to the available height so axes and legends remain visible during activities.
+- Traced unwanted background sound to missing page-visibility audio handling.
+  Hidden tabs now suspend recordings, ship hum, intercom/static, warning,
+  combat and Vesper synthesis, and pause announcement clips. Hidden simulation
+  updates stop; the travel timer is rebased on return. Wanted music resumes
+  at its current position without resetting the track or fade. Title screens
+  still require a user gesture. Entry-module disposal cleans up old Game audio.
+- Live browser review covered the ten-entry selector, Previous/Next, learning
+  curve wrong/correct feedback and explanation, plus the confusion matrix.
+  Corrected clipped axes/legend at 1280x720. Closed one older duplicate game
+  preview that could otherwise contribute a second soundtrack.
+- Validation: 1000 tests / 92 files pass with four thread workers; production
+  build, TypeScript, ESLint, changed-code formatting and diff checks pass.
+  Tests exercise every new lesson's three steps, retries, hints and success,
+  archive lifetime, numeric chart meaning and hidden-page audio resumption.
+- A later browser refresh lost the local server connection. Restart attempts
+  inside this session reported Vite ready, but the browser still returned
+  connection refused and a loopback health check was denied socket access.
+  Final fresh-load review of all ten charts, compact layouts and audible
+  background/foreground transitions remains pending via the normal local
+  launcher (Explore-Learning-Lab.cmd / npm run dev:learning).
+- README.md and docs/LEARNING-LAYER.md describe the archive and audio behavior.
+  Changes remain local and uncommitted; nothing merged, pushed or deployed.
+
+## 2026-12-03 - Approved main release prepared
+
+- Author accepted the work and requested all updates on main, explicitly
+  including Hadal's frog-legged diving activity. Prepared one release snapshot
+  containing that branch's ten commits plus the interior studies, ten-chart
+  archive, prototypes, audio fixes, tests and updated project documentation.
+- Confirmed remote main still matches the local base, 731edc9. Local Git
+  metadata is read-only in this session, so publication is prepared separately
+  from the working checkout, with a non-forced main update. The local
+  experimental checkout and original commits are retained.
+- Existing development-only Hadal entry and Classic normal-start theme are
+  preserved. Public Hadal destination/menu integration is still future work.
+- Validation remains 1000 tests / 92 files, TypeScript/production build, lint,
+  targeted formatting and diff checks passing. Soundtrack files remain local.
+  GitHub CI and Vercel's Git deployment run after main publication; their final
+  outcome and the release commit can be checked in the remote repository.

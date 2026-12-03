@@ -18,6 +18,8 @@
   "homepage": "https://github.com/TravisJohn/drift#readme",
   "scripts": {
     "dev": "vite",
+    "dev:retro": "vite --host 127.0.0.1 --open /?bridgeTheme=warm-retro",
+    "dev:learning": "vite --host 127.0.0.1 --open /?learning",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

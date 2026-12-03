@@ -11,6 +11,9 @@ import * as THREE from 'three';
 import { bridgeScreenTexture, screenTexture } from '../../rendering/screenTextures';
 import type { BridgeInstrument, PropKind } from '../../content/shipLayout';
 import type { Vec3 } from '../../physics/vec3';
+import type { InteriorTheme } from '../../config/interiorThemes';
+import { retroInstrumentTexture } from '../../rendering/retroInstruments';
+import { buildBoxesGeometry } from './boxesGeometry';
 
 /** A material whose emissive intensity breathes over time. */
 export interface GlowPulse {
@@ -25,6 +28,8 @@ export interface GlowPulse {
 export interface PropVisual {
   readonly group: THREE.Group;
   readonly pulses: readonly GlowPulse[];
+  /** Theme-specific maps, owned by this prop rather than the shared classic cache. */
+  readonly textures?: readonly THREE.Texture[];
 }
 
 const CRYO_GLOW = 0x7fd4e8;
@@ -94,19 +99,36 @@ function buildPod(size: Vec3, phase: number): PropVisual {
   };
 }
 
-function buildConsole(size: Vec3, phase: number, instrument?: BridgeInstrument): PropVisual {
+function buildConsole(
+  size: Vec3,
+  phase: number,
+  instrument?: BridgeInstrument,
+  theme?: InteriorTheme,
+): PropVisual {
   const group = new THREE.Group();
   const { x: sx, y: sy, z: sz } = size;
 
-  addBox(group, metal(0x3b4652, 0.7, 0.4), sx, sy * 0.55, sz, 0, -sy * 0.225, 0);
+  addBox(
+    group,
+    metal(theme?.console ?? 0x3b4652, 0.7, theme ? 0.08 : 0.4),
+    sx,
+    sy * 0.55,
+    sz,
+    0,
+    -sy * 0.225,
+    0,
+  );
 
   const level = instrument ? 1.1 : SCREEN_LEVEL;
+  const retroMap = theme ? retroInstrumentTexture(instrument ?? 'helm', theme.screen) : undefined;
   const screen = new THREE.MeshStandardMaterial({
     color: 0x0a1218,
-    emissive: instrument ? 0xffffff : SCREEN_GLOW,
-    emissiveMap: instrument
-      ? bridgeScreenTexture(instrument)
-      : screenTexture('readout', Math.round(phase / 1.7)),
+    emissive: theme || instrument ? 0xffffff : SCREEN_GLOW,
+    emissiveMap:
+      retroMap ??
+      (instrument
+        ? bridgeScreenTexture(instrument)
+        : screenTexture('readout', Math.round(phase / 1.7))),
     emissiveIntensity: level,
     roughness: 0.3,
   });
@@ -122,10 +144,40 @@ function buildConsole(size: Vec3, phase: number, instrument?: BridgeInstrument):
   }
 
   // Thin keyboard shelf.
-  addBox(group, metal(0x2e3741, 0.6, 0.45), sx * 0.8, sy * 0.06, sz * 0.4, 0, sy * 0.06, -sz * 0.2);
+  addBox(
+    group,
+    metal(theme?.trim ?? 0x2e3741, 0.6, theme ? 0.1 : 0.45),
+    sx * 0.8,
+    sy * 0.06,
+    sz * 0.4,
+    0,
+    sy * 0.06,
+    -sz * 0.2,
+  );
+
+  if (theme) {
+    // Bezel and orange access panel; all details stay inside the original collider.
+    addBox(group, metal(theme.trim, 0.8, 0.1), sx * 0.94, sy * 0.48, sz * 0.12, 0, sy * 0.22, 0);
+    addBox(
+      group,
+      metal(theme.equipment, 0.82, 0.08),
+      sx * 0.24,
+      sy * 0.39,
+      sz * 0.025,
+      -sx * 0.3,
+      -sy * 0.2,
+      -sz * 0.48,
+    );
+    const switches = Array.from({ length: 5 }, (_, i) => ({
+      center: { x: -sx * 0.25 + i * sx * 0.125, y: sy * 0.1, z: -sz * 0.21 },
+      size: { x: sx * 0.055, y: sy * 0.025, z: sz * 0.09 },
+    }));
+    group.add(new THREE.Mesh(buildBoxesGeometry(switches, 1), metal(theme.console, 0.85, 0.05)));
+  }
 
   return {
     group,
+    ...(retroMap ? { textures: [retroMap] } : {}),
     pulses: [
       { material: screen, base: level, amplitude: instrument ? 0.05 : 0.25, frequency: 1.1, phase },
     ],
@@ -194,10 +246,10 @@ function buildCrate(size: Vec3): PropVisual {
   return { group, pulses: [] };
 }
 
-function buildSeat(size: Vec3): PropVisual {
+function buildSeat(size: Vec3, theme?: InteriorTheme): PropVisual {
   const group = new THREE.Group();
   const { x: sx, y: sy, z: sz } = size;
-  const pad = metal(0x47505c, 0.9, 0.1);
+  const pad = metal(theme?.equipment ?? 0x47505c, 0.9, 0.1);
 
   addBox(group, metal(0x2e3741, 0.7, 0.4), sx * 0.3, sy * 0.3, sz * 0.3, 0, -sy * 0.35, 0);
   addBox(group, pad, sx, sy * 0.22, sz, 0, -sy * 0.09, 0);
@@ -208,13 +260,31 @@ function buildSeat(size: Vec3): PropVisual {
 }
 
 /** The dashboard's table: a dark plinth under a softly glowing projector pad. */
-function buildHolotable(size: Vec3, phase: number): PropVisual {
+function buildHolotable(size: Vec3, phase: number, theme?: InteriorTheme): PropVisual {
   const group = new THREE.Group();
   const { x: sx, y: sy, z: sz } = size;
 
   // Narrow plinth under a wider top: reads as a table, not a crate.
-  addBox(group, metal(0x2a323c, 0.6, 0.5), sx * 0.62, sy * 0.78, sz * 0.62, 0, -sy * 0.11, 0);
-  addBox(group, metal(0x3d4854, 0.5, 0.55), sx, sy * 0.14, sz, 0, sy * 0.43, 0);
+  addBox(
+    group,
+    metal(theme?.equipment ?? 0x2a323c, 0.6, theme ? 0.1 : 0.5),
+    sx * 0.62,
+    sy * 0.78,
+    sz * 0.62,
+    0,
+    -sy * 0.11,
+    0,
+  );
+  addBox(
+    group,
+    metal(theme?.console ?? 0x3d4854, 0.5, theme ? 0.08 : 0.55),
+    sx,
+    sy * 0.14,
+    sz,
+    0,
+    sy * 0.43,
+    0,
+  );
 
   // The projector pad the hologram rises from.
   const pad = new THREE.MeshStandardMaterial({
@@ -246,19 +316,20 @@ export function buildPropVisual(
   size: Vec3,
   phase: number,
   instrument?: BridgeInstrument,
+  theme?: InteriorTheme,
 ): PropVisual {
   switch (kind) {
     case 'pod':
       return buildPod(size, phase);
     case 'console':
-      return buildConsole(size, phase, instrument);
+      return buildConsole(size, phase, instrument, theme);
     case 'machine':
       return buildMachine(size, phase);
     case 'crate':
       return buildCrate(size);
     case 'seat':
-      return buildSeat(size);
+      return buildSeat(size, theme);
     case 'holotable':
-      return buildHolotable(size, phase);
+      return buildHolotable(size, phase, theme);
   }
 }

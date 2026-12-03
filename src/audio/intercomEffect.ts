@@ -85,6 +85,10 @@ export class IntercomEffect {
     );
   }
 
+  suspend(): void {
+    void this.graph?.context.suspend().catch(() => undefined);
+  }
+
   dispose(): void {
     this.graph?.context.close().catch((error: unknown) => {
       console.warn('Drift audio: could not close the intercom effect', error);

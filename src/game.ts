@@ -14,6 +14,9 @@ import { GameLoop } from './core/loop';
 import { EventBus } from './core/events';
 import { InputManager } from './core/input';
 import { gameConfig } from './config/gameConfig';
+import { parseBridgeTheme, type BridgeThemeId } from './config/interiorThemes';
+import type { ArtSurface } from './content/artManifest';
+import type { SurfaceArt } from './art/surfaceArt';
 import { DroneController } from './player/droneController';
 import { DroneVisual } from './player/droneVisual';
 import { ShipCompanions } from './player/shipCompanions';
@@ -49,7 +52,8 @@ import {
 import { CinematicCamera } from './travel/cinematicCamera';
 import type { CameraPose } from './player/followCamera';
 import { PuzzleRegistry } from './learning/puzzleRegistry';
-import { PlaceholderPuzzle } from './learning/placeholderPuzzle';
+import { VisualLearningLab } from './learning/visualLearningLab';
+import { learningStationPose } from './world/ship/learningStation';
 import { PuzzleOverlay } from './ui/puzzleOverlay';
 import { NarrativeDirector } from './narrative/narrativeDirector';
 import { AudioManager } from './audio/audioManager';
@@ -96,7 +100,21 @@ export class Game {
   private readonly companions = new ShipCompanions();
   private companionTime = 0;
   private readonly followCamera: FollowCamera;
-  private readonly ship: ShipWorld;
+  private ship: ShipWorld;
+  private readonly bridgeStudy =
+    import.meta.env.DEV &&
+    (new URLSearchParams(window.location.search).has('bridgeTheme') ||
+      new URLSearchParams(window.location.search).has('learning'));
+  private readonly learningStudy =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).has('learning');
+  private bridgeTheme: BridgeThemeId = this.bridgeStudy
+    ? parseBridgeTheme(
+        new URLSearchParams(window.location.search).get('bridgeTheme') ??
+          (this.learningStudy ? 'warm-retro' : null),
+      )
+    : 'classic';
+  private themeBuildMs = 0;
+  private readonly surfaceArt = new Map<ArtSurface, SurfaceArt>();
 
   private readonly shipState: ShipState;
   private readonly spaceScene: SpaceScene;
@@ -126,6 +144,7 @@ export class Game {
   private readonly menu = new DestinationMenu();
   private readonly puzzles = new PuzzleRegistry();
   private readonly puzzleOverlay = new PuzzleOverlay();
+  private terminalView: { from: CameraPose; to: CameraPose; started: number } | null = null;
   private readonly narrative = new NarrativeDirector();
   private readonly intercom = new IntercomEffect();
   /** The ship's own synthesized hum: electrical, air, engine rumble. */
@@ -197,6 +216,34 @@ export class Game {
     this.warningBeep.resume();
     this.combatSounds.resume();
   };
+  /** Silence inactive tabs, including the continuous synthesized ship hum. */
+  private readonly onPageVisibility = (): void => {
+    this.applyPageVisibility();
+  };
+
+  private applyPageVisibility(): void {
+    this.audio.setSuspended(document.hidden);
+    if (document.hidden) {
+      this.intercom.suspend();
+      this.hum.suspend();
+      this.warningBeep.suspend();
+      this.combatSounds.suspend();
+      this.salvageSounds.suspend();
+      this.powerCountdown.update(null);
+      this.warpIntercom.pause();
+      this.releaseControls();
+    } else {
+      this.travelTickMs = performance.now();
+      if (this.appState.state !== 'title') {
+        this.intercom.resume();
+        this.hum.resume();
+        this.warningBeep.resume();
+        this.combatSounds.resume();
+        if (this.playerMode.mode === 'onSalvage') this.salvageSounds.resume();
+        if (this.appState.isPlaying) this.warpIntercom.resume();
+      }
+    }
+  }
   /** A hand on the view while it is being dragged round. */
   private readonly onLookChange = (looking: boolean): void => {
     this.renderer.domElement.style.cursor = looking ? 'grabbing' : '';
@@ -228,13 +275,13 @@ export class Game {
     // Gentle distance haze; makes the long corridor read deep and quiet.
     this.scene.fog = new THREE.FogExp2(0x05060a, 0.03);
 
-    this.ship = buildShip(shipLayout); // throws on invalid layout content
+    this.ship = buildShip(shipLayout, this.bridgeTheme); // throws on invalid layout content
     this.scene.add(this.ship.group);
     // Author-supplied wall/floor/ceiling art, if any, replaces the generated look.
-    void connectArt(
-      (surface, art) => this.ship.applySurfaceArt(surface, art),
-      gameConfig.art.derivedNormalStrength,
-    );
+    void connectArt((surface, art) => {
+      this.surfaceArt.set(surface, art);
+      this.ship.applySurfaceArt(surface, art);
+    }, gameConfig.art.derivedNormalStrength);
     // Something for the metal to reflect (baked once, no image files).
     this.environment = createInteriorEnvironment(this.renderer);
     this.scene.environment = this.environment.texture;
@@ -250,13 +297,20 @@ export class Game {
     );
 
     // Out in space the drone is kept within reach of the hull's box.
-    const start = this.progress.canContinue ? vec3(0, 1.3, -12.6) : this.ship.spawn;
+    const start = this.learningStudy
+      ? vec3(-7.6, 1.15, -4.5)
+      : this.bridgeStudy
+        ? vec3(1.4, 1.15, -12.8)
+        : this.progress.canContinue
+          ? vec3(0, 1.3, -12.6)
+          : this.ship.spawn;
     this.drone = new DroneController(start, this.spaceScene.hullBounds());
     this.droneVisual = new DroneVisual();
     for (const id of this.progress.snapshot.companions) this.companions.add(id, this.companionTime);
     this.scene.add(this.droneVisual.group, this.droneVisual.groundShadow, this.companions.group);
 
     this.followCamera = new FollowCamera(0, 0.35);
+    if (this.bridgeStudy) this.followCamera.faceBow();
     this.input = new InputManager({ onLookChange: this.onLookChange });
     // Looking starts with a right-button press on the view itself.
     this.input.attach(window, this.renderer.domElement);
@@ -308,7 +362,7 @@ export class Game {
     });
 
     // --- M5: the lab terminal, pluggable puzzles and the ship AI ---
-    this.puzzles.register(new PlaceholderPuzzle());
+    this.puzzles.register(new VisualLearningLab());
 
     const terminalProp = shipLayout.props.find((p) => p.id === 'terminal-lab');
     if (!terminalProp) {
@@ -318,7 +372,7 @@ export class Game {
       id: 'terminal-lab',
       position: terminalProp.center,
       radius: gameConfig.interaction.terminalRadius,
-      promptText: '[E] Terminal — training',
+      promptText: '[E] Visual Learning Lab - learn or try an activity',
       onInteract: () => this.openTerminal('terminal-lab'),
     });
 
@@ -412,6 +466,8 @@ export class Game {
     );
 
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onPageVisibility);
+    this.onPageVisibility();
     this.handleResize();
     this.updateHint();
   }
@@ -421,7 +477,11 @@ export class Game {
     this.titleScreen.show({
       onBegin: () => this.beginSession(),
       dockedAt: this.progress.canContinue ? getLocation(this.shipState.locationId).name : undefined,
-      notice: graphicsNotice(this.gpuName),
+      notice:
+        graphicsNotice(this.gpuName) ??
+        (this.bridgeStudy
+          ? 'Interior study: press Esc to compare Classic and Warm Retro. Visit the Visual Learning Lab through the first left hallway door.'
+          : null),
     });
     this.spaceScene.prepare(this.renderer);
     this.calibrateResolution();
@@ -438,6 +498,7 @@ export class Game {
     this.appState.start();
     this.progress.dock(this.shipState.locationId);
     this.events.emit('app:started');
+    if (this.learningStudy) this.openTerminal('terminal-lab');
     // Dev shortcut while the climb is built (A1): `?ascent` drops straight
     // into the Hadal ascent so its feel can be tuned without the journey.
     if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ascent')) {
@@ -448,6 +509,7 @@ export class Game {
   dispose(): void {
     this.loop.stop();
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onPageVisibility);
     window.clearTimeout(this.resizeTimer);
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick);
     this.input.detach();
@@ -489,6 +551,9 @@ export class Game {
     starDrift: number;
     appState: string;
     fps: number;
+    bridgeTheme: BridgeThemeId;
+    themeBuildMs: number;
+    audioSuspended: boolean;
   } {
     const { position } = this.drone.snapshot;
     return {
@@ -500,10 +565,14 @@ export class Game {
       starDrift: this.travelView.driftSpeed,
       appState: this.appState.state,
       fps: this.fps,
+      bridgeTheme: this.bridgeTheme,
+      themeBuildMs: this.themeBuildMs,
+      audioSuspended: this.audio.isSuspended,
     };
   }
 
   private update(dt: number): void {
+    if (document.hidden) return;
     // Always consume edge presses so stale ones can't fire later.
     const interactPressed = this.input.consumePress('KeyE');
     const viewPressed = this.input.consumePress('KeyV');
@@ -655,6 +724,14 @@ export class Game {
     this.appState.pause();
     this.events.emit('app:paused');
     this.pauseMenu.open({
+      ...(this.bridgeStudy
+        ? {
+            bridgeStudy: {
+              theme: this.bridgeTheme,
+              onChange: (theme: BridgeThemeId) => this.changeBridgeTheme(theme),
+            },
+          }
+        : {}),
       onResume: () => {
         this.travelTickMs = performance.now();
         this.warpIntercom.resume();
@@ -662,6 +739,28 @@ export class Game {
         this.events.emit('app:resumed');
       },
     });
+  }
+
+  /** Presentation-only rebuild while paused. Controllers, travel, audio and saves stay in place. */
+  private changeBridgeTheme(theme: BridgeThemeId): void {
+    if (theme === this.bridgeTheme) return;
+    const started = performance.now();
+    const next = buildShip(shipLayout, theme);
+    try {
+      for (const [surface, art] of this.surfaceArt) next.applySurfaceArt(surface, art);
+      next.update(this.elapsed, this.cabinPower.level);
+    } catch (error) {
+      next.dispose();
+      throw error;
+    }
+    const previous = this.ship;
+    this.scene.add(next.group);
+    this.scene.remove(previous.group);
+    this.ship = next;
+    this.bridgeTheme = theme;
+    previous.dispose();
+    this.themeBuildMs = performance.now() - started;
+    this.lastFrameAt = null;
   }
 
   /** Crossfade these ship loops on leaving for Vesper and returning to the bridge. */
@@ -940,14 +1039,48 @@ export class Game {
   }
 
   /** Open the training overlay on one module (M5, D5). */
-  private openTerminal(terminalId: string, moduleId = 'placeholder'): void {
+  private openTerminal(terminalId: string, moduleId = 'visual-pareto'): void {
     this.events.emit('player:modeChanged', this.playerMode.enterTerminal());
     this.releaseControls();
+    const terminal = shipLayout.props.find(
+      (prop) => prop.id === terminalId && prop.id === 'terminal-lab',
+    );
+    if (terminal) {
+      const direction = this.camera.getWorldDirection(new THREE.Vector3());
+      this.terminalView = {
+        from: {
+          position: {
+            x: this.camera.position.x,
+            y: this.camera.position.y,
+            z: this.camera.position.z,
+          },
+          lookAt: {
+            x: this.camera.position.x + direction.x,
+            y: this.camera.position.y + direction.y,
+            z: this.camera.position.z + direction.z,
+          },
+        },
+        to: learningStationPose(terminal.center),
+        started: performance.now(),
+      };
+    }
     this.events.emit('terminal:opened', { terminalId });
 
     this.puzzleOverlay.open(this.puzzles.get(moduleId), {
+      readTelemetry: () => ({
+        location: getLocation(this.shipState.locationId).name,
+        phase: this.shipState.phase,
+        room: terminalId === 'terminal-lab' ? 'LAB / 03' : 'BRIDGE',
+        power: this.cabinPower.level,
+        crewPods: shipLayout.props.filter((prop) => prop.kind === 'pod').length,
+        position: this.drone.snapshot.position,
+        velocity: this.drone.snapshot.velocity,
+        tetherStrain: this.drone.snapshot.tetherStrain,
+        companions: this.progress.snapshot.companions.length,
+      }),
       onComplete: () => this.narrative.trigger('terminalComplete'),
       onClose: () => {
+        this.terminalView = null;
         this.events.emit('player:modeChanged', this.playerMode.exitToRoaming());
         this.events.emit('terminal:closed', { terminalId });
       },
@@ -1021,7 +1154,21 @@ export class Game {
       return;
     }
 
-    if (this.dashboardView !== null) {
+    if (this.terminalView !== null) {
+      const { from, to, started } = this.terminalView;
+      const t = this.reducedMotion.matches ? 1 : Math.min(1, (now - started) / 650);
+      const eased = t * t * (3 - 2 * t);
+      this.camera.position.set(
+        THREE.MathUtils.lerp(from.position.x, to.position.x, eased),
+        THREE.MathUtils.lerp(from.position.y, to.position.y, eased),
+        THREE.MathUtils.lerp(from.position.z, to.position.z, eased),
+      );
+      this.camera.lookAt(
+        THREE.MathUtils.lerp(from.lookAt.x, to.lookAt.x, eased),
+        THREE.MathUtils.lerp(from.lookAt.y, to.lookAt.y, eased),
+        THREE.MathUtils.lerp(from.lookAt.z, to.lookAt.z, eased),
+      );
+    } else if (this.dashboardView !== null) {
       // Dashboard: a fixed view from the bridge, looking ahead.
       const { position, lookAt } = this.dashboardView;
       this.camera.position.set(position.x, position.y, position.z);

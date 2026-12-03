@@ -101,6 +101,11 @@ export class AudioManager {
   private readonly cues = new Map<string, Cue>();
   private readonly banks = new Map<string, Bank>();
   private unlocked = false;
+  private suspended = false;
+
+  get isSuspended(): boolean {
+    return this.suspended;
+  }
   /** Nothing is "missing" until the first library has arrived. */
   private libraryLoaded = false;
 
@@ -188,6 +193,18 @@ export class AudioManager {
     for (const bank of this.banks.values()) this.startIfWanted(bank);
   }
 
+  /** Hidden pages stay quiet; returning resumes wanted loops at their current position. */
+  setSuspended(value: boolean): void {
+    if (value === this.suspended) return;
+    this.suspended = value;
+    for (const bank of this.banks.values()) {
+      if (value) {
+        for (const element of bank.elements.values()) element.pause();
+        bank.playing = false;
+      } else this.startIfWanted(bank);
+    }
+  }
+
   /** Fade a loop in. Throws when the key is not a loop (programming error). */
   playLoop(key: string): void {
     const cue = this.require(key, true);
@@ -237,7 +254,7 @@ export class AudioManager {
   playOnce(key: string): void {
     const cue = this.require(key, false);
     const bank = this.bankOf(cue);
-    if (!this.unlocked || !bank) return;
+    if (!this.unlocked || this.suspended || !bank) return;
     const url = bank.rotation.advance();
     if (url === null) return;
     const el = this.elementFor(bank, url);
@@ -248,6 +265,7 @@ export class AudioManager {
 
   /** Advance fades; call once per fixed update. */
   update(dt: number): void {
+    if (this.suspended) return;
     const step = dt / Math.max(0.01, gameConfig.audio.fadeSeconds);
     /** Per folder: summed volume, and whether any cue is still audible. */
     const mix = new Map<string, { volume: number; active: boolean; rate: number }>();
@@ -281,6 +299,7 @@ export class AudioManager {
   }
 
   dispose(): void {
+    this.suspended = true;
     for (const bank of this.banks.values()) {
       for (const el of bank.elements.values()) el.pause();
       bank.playing = false;
@@ -313,7 +332,8 @@ export class AudioManager {
 
   /** Start (or resume) a loop bank some cue wants to hear. */
   private startIfWanted(bank: Bank): void {
-    if (!bank.loop || !this.unlocked || bank.playing || !this.isWanted(bank)) return;
+    if (!bank.loop || !this.unlocked || this.suspended || bank.playing || !this.isWanted(bank))
+      return;
     if (bank.el === null) {
       const url = bank.rotation.advance();
       if (url === null) return;

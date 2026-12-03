@@ -1,5 +1,11 @@
 # DRIFT - visual revisit brainstorm
 
+**Update, 3 December 2026 (Sydney):** the author selected Warm Retro from
+three ship-interior concepts and requested future player-selectable themes.
+See [VISUAL-THEMES.md](VISUAL-THEMES.md) for the saved image reference, all
+three directions and the staged implementation brief. The older brainstorm
+below remains context rather than a list of approved work.
+
 28 November 2026. Brainstorm only: nothing here is decided or built yet.
 Based on the 0.1.0 build (main), the PRD, the project log, and a look at
 every mode running in the preview pane.

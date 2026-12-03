@@ -17,7 +17,7 @@ Version 0.1.0 is a playable prototype.
 | Tactical and cockpit combat drills                          | Playable                                                                                                                 |
 | Vesper Station blackout away mission and companions         | Playable                                                                                                                 |
 | Browser save (docked location, Vesper progress, companions) | Playable                                                                                                                 |
-| **Learning layer (study puzzles at ship terminals)**        | **Not integrated.** Only the plug-in seam and a placeholder exist. See [docs/LEARNING-LAYER.md](docs/LEARNING-LAYER.md). |
+| Visual Learning Lab                                        | First beginner Pareto lesson and activity. See [docs/LEARNING-LAYER.md](docs/LEARNING-LAYER.md). |
 | Touch and mobile controls                                   | Not supported                                                                                                            |
 
 ## Play
@@ -36,6 +36,48 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. On Windows, `Play-DRIFT.cmd` installs dependencies when needed and opens the local game.
+
+### Warm Retro bridge and hallway study (local exploration)
+
+Run `npm run dev:retro`, or double-click `Explore-Warm-Retro.cmd`, to start
+directly on the bridge. Press **Esc**, choose **Classic** or **Warm Retro**
+under **Ship interior study**, then **Resume** to compare from the same
+position. Warm Retro covers the bridge, main hallway and Visual Learning Lab. This development-only
+trial does not save a theme preference or change the public build's default appearance. See
+[the visual theme brief](docs/VISUAL-THEMES.md) for the three reference looks
+and the remaining playtest and performance checks.
+
+### First learning room
+
+From the bridge, enter the hallway and take the first door on the left into
+the **Visual Learning Lab**. Approach its west-wall holographic terminal and
+press **E**. The **Chart library** selector and Previous/Next chart controls
+navigate ten displays: Pareto, learning curve, confusion matrix, ROC,
+precision–recall, residual, box plot, correlation heatmap, calibration and
+feature importance. Each uses fictional space data. Choose **Learn** for
+three short explanations, or **Activity** for one beginner question.
+Pareto uses two selectable bars; the other charts use a single answer.
+Hints, retries and instant text reveal are available. Close with **Esc** or
+the close button; after a correct answer, **Return to the room** finishes the
+session. The rendered room and ship audio continue around the screen.
+
+The station uses the approved aged phosphor design: a local digital font,
+translucent green projections, amber chart traces and a worn cream control
+strip. Side displays read live ship power/location and drone position, speed,
+tether strain and companion count. Their schematic traces are decorative.
+**Projection** and **Screen age** adjust the look for this visit; **Test signal**
+previews the occasional brief transmission glitch. **Room view** hides the
+projections while keeping the station open; **Close** / **Esc** returns to roaming.
+Reduced motion disables signal glitches. No appearance setting is saved yet.
+Switching charts starts a fresh lesson; learning history is not saved.
+Hidden tabs pause recordings, music, synthesized hum and intercom static.
+Returning resumes wanted music at its existing track position; active-app
+audio continues during chart navigation. Audio still requires Begin/Continue.
+
+For a direct local preview, run `npm run dev:learning` or double-click
+`Explore-Learning-Lab.cmd`. Begin/Continue opens the station in the warm lab.
+The `?learning` shortcut is development-only. The command deck's **Training**
+tab also opens the lesson. No LLM, account, score history or backend is used.
 
 ## Develop
 

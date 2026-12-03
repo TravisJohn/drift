@@ -4,9 +4,14 @@
  * Owns its key listener while open, like the other overlays: Esc resumes.
  * A small controls reminder lives here so the HUD can stay empty.
  */
+import type { BridgeThemeId } from '../config/interiorThemes';
 
 export interface PauseMenuCallbacks {
   onResume(): void;
+  readonly bridgeStudy?: {
+    readonly theme: BridgeThemeId;
+    onChange(theme: BridgeThemeId): void;
+  };
 }
 
 const CONTROLS: readonly (readonly [string, string])[] = [
@@ -56,6 +61,42 @@ export class PauseMenu {
       list.appendChild(row);
     }
     panel.appendChild(list);
+
+    if (callbacks.bridgeStudy) {
+      const study = document.createElement('fieldset');
+      study.className = 'bridge-study';
+      const legend = document.createElement('legend');
+      legend.textContent = 'Ship interior study';
+      const note = document.createElement('p');
+      note.setAttribute('role', 'status');
+      note.textContent =
+        'Choose a look, then explore the bridge, hallway and learning lab. Your choice is temporary.';
+      study.append(legend, note);
+      const buttons: HTMLButtonElement[] = [];
+      for (const [id, label] of [
+        ['classic', 'Classic'],
+        ['warm-retro', 'Warm Retro'],
+      ] as const) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.theme = id;
+        button.textContent = label;
+        button.setAttribute('aria-pressed', String(id === callbacks.bridgeStudy.theme));
+        button.addEventListener('click', () => {
+          try {
+            callbacks.bridgeStudy!.onChange(id);
+            for (const other of buttons)
+              other.setAttribute('aria-pressed', String(other === button));
+            note.textContent = `${label} applied. Resume to explore; your position stays the same.`;
+          } catch {
+            note.textContent = 'Could not apply this look. The previous style is still active.';
+          }
+        });
+        buttons.push(button);
+        study.append(button);
+      }
+      panel.append(study);
+    }
 
     const resume = document.createElement('button');
     resume.className = 'resume';

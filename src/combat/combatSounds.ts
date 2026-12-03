@@ -116,6 +116,10 @@ export class CombatSounds {
     }
   }
 
+  suspend(): void {
+    void this.context?.suspend().catch(() => undefined);
+  }
+
   dispose(): void {
     this.context?.close().catch((error: unknown) => {
       console.warn('Drift audio: could not close the combat sounds', error);

@@ -46,16 +46,16 @@ export const aiLines: Record<NarrativeTrigger, readonly AiLine[]> = {
     { text: 'I have the helm, little one. Go look out a window.' },
   ],
   terminalOpened: [
-    { text: 'Running your certification drills again? The crew would be proud.' },
-    { text: 'The archive is slow tonight. Take your time.' },
+    { text: 'A quiet moment to learn. One idea at a time.' },
+    { text: 'I will keep an eye on the ship while you study.' },
   ],
   dashboardOpened: [
     { text: 'There she is. The whole ship, drawn in light.' },
     { text: 'Everything is where we left it. Look as long as you like.' },
   ],
   terminalComplete: [
-    { text: 'Logged. One drill closer to that certification of yours.' },
-    { text: 'Session saved. Back to your rounds, then.' },
+    { text: 'That pattern is a little more familiar now. Back to your rounds?' },
+    { text: 'The room is yours whenever you want to practise.' },
   ],
   // The drone has drifted to the edge of its tether, out in space.
   tetherWarning: [

@@ -166,6 +166,10 @@ export class VesperSounds {
     this.note('triangle', 1280, 0.12, context.currentTime, 0.16, 0.009, 0.14);
   }
 
+  suspend(): void {
+    void this.context?.suspend().catch(() => undefined);
+  }
+
   dispose(): void {
     this.context?.close().catch((error: unknown) => {
       console.warn('Drift audio: could not close the Vesper sounds', error);

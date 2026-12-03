@@ -1,0 +1,888 @@
+@font-face {
+  font-family: 'DRIFT Phosphor';
+  src: url('./assets/DriftPhosphor.woff') format('woff');
+  font-display: swap;
+  font-style: normal;
+  font-weight: 400;
+}
+
+/* The approved phosphor projection, laid over the existing game renderer. */
+#puzzle.terminal {
+  --phosphor: #c3d6a0;
+  --amber: #e3b270;
+  --glass: 0.57;
+  --wear: 0.4;
+  inset: 0;
+  padding: 38px 28px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 14px;
+  color: var(--phosphor);
+  background: transparent;
+  font-family: Consolas, 'Courier New', monospace;
+}
+#puzzle.terminal * {
+  box-sizing: border-box;
+}
+#puzzle.terminal .terminal-masthead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: space-between;
+  flex-shrink: 0;
+  color: #d5d4ad;
+}
+#puzzle.terminal .terminal-brand {
+  font:
+    22px 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.25em;
+}
+#puzzle.terminal .terminal-masthead small {
+  display: block;
+  margin-top: 3px;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+#puzzle.terminal .terminal-location {
+  margin-left: auto;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+#puzzle.terminal .terminal-stage {
+  width: min(1450px, 100%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 195px minmax(0, 1fr) 195px;
+  gap: 26px;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  perspective: 1600px;
+}
+#puzzle.terminal .holo {
+  position: relative;
+  border: 1px solid #b6c49345;
+  background: linear-gradient(
+    135deg,
+    rgba(19, 36, 24, var(--glass)),
+    rgba(15, 28, 22, calc(var(--glass) * 0.57))
+  );
+  box-shadow:
+    inset 0 0 45px #a9ce7b06,
+    0 0 35px #9ca67408;
+  text-shadow: 0 0 7px #c6dd9a30;
+}
+#puzzle.terminal .holo:before {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  inset: -5px 4px 5px -4px;
+  border: 1px solid #d2d5a01f;
+}
+#puzzle.terminal .holo:after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  inset: 0;
+  opacity: var(--wear);
+  background:
+    repeating-linear-gradient(0deg, #dbe4b315 0 1px, transparent 1px 5px),
+    linear-gradient(
+      111deg,
+      transparent 0 23%,
+      #f5ecc220 23.1% 23.3%,
+      transparent 23.4% 61%,
+      #fff5c90b 61.3% 61.6%,
+      transparent 61.7%
+    ),
+    radial-gradient(ellipse at 2% 0, #e5e1ad33, transparent 38%);
+}
+#puzzle.terminal .corner {
+  position: absolute;
+  width: 17px;
+  height: 17px;
+  border-color: #d6deb1;
+  border-style: solid;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.8;
+}
+#puzzle.terminal .tl {
+  left: -2px;
+  top: -2px;
+  border-width: 2px 0 0 2px;
+}
+#puzzle.terminal .tr {
+  right: -2px;
+  top: -2px;
+  border-width: 2px 2px 0 0;
+}
+#puzzle.terminal .bl {
+  left: -2px;
+  bottom: -2px;
+  border-width: 0 0 2px 2px;
+}
+#puzzle.terminal .br {
+  right: -2px;
+  bottom: -2px;
+  border-width: 0 2px 2px 0;
+}
+#puzzle.terminal .side {
+  padding: 15px 13px;
+  font-size: 10px;
+  color: #c0cb9e;
+  max-height: 100%;
+  overflow: hidden;
+}
+#puzzle.terminal .side.left {
+  transform: rotateY(8deg);
+}
+#puzzle.terminal .side.right {
+  transform: rotateY(-8deg);
+}
+#puzzle.terminal .side h3 {
+  font:
+    13px 'DRIFT Phosphor',
+    monospace;
+  margin: 0;
+  letter-spacing: 0.1em;
+  color: #e0d8b7;
+}
+#puzzle.terminal .panel-id {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: #91a27c;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+#puzzle.terminal .module {
+  border-top: 1px solid #b6c49336;
+  padding-top: 10px;
+  margin-top: 12px;
+}
+#puzzle.terminal .module-label {
+  letter-spacing: 0.08em;
+  color: #b6c49b;
+  font-size: 8px;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 7px;
+}
+#puzzle.terminal .technical {
+  width: 100%;
+  height: auto;
+  display: block;
+  color: #bccd95;
+}
+#puzzle.terminal .technical text {
+  fill: currentColor;
+  stroke: none;
+  font-family: Consolas, monospace;
+  font-size: 8px;
+}
+#puzzle.terminal .technical path,
+#puzzle.terminal .technical line,
+#puzzle.terminal .technical polyline,
+#puzzle.terminal .technical ellipse,
+#puzzle.terminal .technical circle,
+#puzzle.terminal .technical rect {
+  vector-effect: non-scaling-stroke;
+}
+#puzzle.terminal .instrument-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  line-height: 2;
+  font-size: 9px;
+  gap: 5px;
+}
+#puzzle.terminal .instrument-row span {
+  color: #a5b08b;
+}
+#puzzle.terminal .instrument-row b {
+  font:
+    12px 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.03em;
+  text-align: right;
+}
+#puzzle.terminal .meter {
+  height: 5px;
+  margin: 4px 0 9px;
+  border: 1px solid #b5c69348;
+  padding: 1px;
+}
+#puzzle.terminal .meter i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(90deg, #c1d39b 0 3px, transparent 3px 5px);
+}
+#puzzle.terminal .tiny {
+  font-size: 8px;
+  color: #a6b68c;
+  line-height: 1.8;
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+#puzzle.terminal .signal {
+  stroke-dasharray: 4 2;
+  animation: terminal-array 8s linear infinite;
+}
+@keyframes terminal-array {
+  to {
+    stroke-dashoffset: -60;
+  }
+}
+#puzzle.terminal .panel.holo {
+  width: 100%;
+  max-width: none;
+  max-height: 100%;
+  min-height: 0;
+  padding: 17px 22px 12px;
+  border-top: 1px solid #b6c49345;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--phosphor);
+}
+#puzzle.terminal .panel.holo .tl {
+  left: 0;
+  top: 0;
+}
+#puzzle.terminal .panel.holo .tr {
+  right: 0;
+  top: 0;
+}
+#puzzle.terminal .panel.holo .bl {
+  left: 0;
+  bottom: 0;
+}
+#puzzle.terminal .panel.holo .br {
+  right: 0;
+  bottom: 0;
+}
+#puzzle.terminal .holo-header {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #b7c4954a;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+#puzzle.terminal .holo-header h2 {
+  font:
+    14px 'DRIFT Phosphor',
+    monospace;
+  color: #d4d9ae;
+  margin: 0;
+  letter-spacing: 0.06em;
+}
+#puzzle.terminal .terminal-channel {
+  font-size: 8px;
+  color: #a6b68b;
+  letter-spacing: 0.08em;
+}
+#puzzle.terminal button {
+  font-family: 'DRIFT Phosphor', monospace;
+  border-radius: 0;
+  color: #dfe1b9;
+  padding: 7px 11px;
+  border: 1px solid #b6c39070;
+  background: #c1cfa015;
+  text-transform: uppercase;
+  font-size: 12px;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+}
+#puzzle.terminal button.primary {
+  background: #c1cfa020;
+  border-color: #c1d09a;
+  color: #e5e8c6;
+}
+#puzzle.terminal button:hover:not(:disabled) {
+  background: #d0d6a42f;
+  border-color: #e2e2bb;
+}
+#puzzle.terminal button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#puzzle.terminal button:focus-visible,
+#puzzle.terminal input:focus-visible,
+#puzzle.terminal [role='button']:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+#puzzle.terminal .holo-close {
+  font-size: 11px;
+  white-space: nowrap;
+  background: #14251d50;
+}
+#puzzle.terminal .body.visual-learning {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#puzzle.terminal .lesson-nav {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+  margin: 0 0 9px;
+}
+#puzzle.terminal .lesson-nav button {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+#puzzle.terminal .lesson-nav [aria-pressed='true'] {
+  background: #bfcfa02e;
+  color: #e6e8c9;
+  border-color: #a9b98b;
+}
+#puzzle.terminal .lesson-meta {
+  font:
+    8px Consolas,
+    monospace;
+  color: #a8b68b;
+  margin: 0 0 5px;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+}
+#puzzle.terminal .lesson-heading {
+  font:
+    clamp(20px, 1.9vw, 29px)/1.15 'DRIFT Phosphor',
+    monospace;
+  margin: 0 0 10px;
+  color: #e2dfbe;
+  flex-shrink: 0;
+  letter-spacing: -0.02em;
+}
+#puzzle.terminal .lesson-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #627357 transparent;
+}
+#puzzle.terminal .lesson-chart {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 9px 7px;
+  border: 0;
+  border-top: 1px solid #b1c69543;
+  border-bottom: 1px solid #b1c69543;
+  border-radius: 0;
+  background: #0b171666;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #627357 transparent;
+}
+#puzzle.terminal .lesson-chart h4 {
+  font:
+    10px Consolas,
+    monospace;
+  text-transform: uppercase;
+  color: #c5d09f;
+  margin: 0 0 4px;
+}
+#puzzle.terminal .lesson-dataset {
+  font-size: 9px;
+  color: #a1b18b;
+  margin: 0 0 3px;
+}
+#puzzle.terminal .pareto-chart {
+  width: 100%;
+  height: auto;
+  max-height: 27vh;
+  font-family: Consolas, monospace;
+}
+#puzzle.terminal .pareto-chart text {
+  fill: #c8d2a5;
+  font-size: 17px;
+}
+#puzzle.terminal .chart-grid {
+  stroke: #b7c29330;
+}
+#puzzle.terminal .chart-bar rect {
+  fill: url(#pareto-phosphor-hatch);
+  stroke: #cadc9f;
+  stroke-width: 1.2;
+}
+#puzzle.terminal .chart-bar[aria-pressed='true'] rect,
+#puzzle.terminal .chart-bar[role='button']:hover rect {
+  fill: #d5e6ad6e;
+  stroke: #f3f1c8;
+  stroke-width: 2;
+}
+#puzzle.terminal .pareto-chart .bar-value {
+  font:
+    19px 'DRIFT Phosphor',
+    monospace;
+  fill: #e4e8c3;
+}
+#puzzle.terminal .cumulative-line {
+  stroke: #e1ae65;
+  stroke-width: 2;
+}
+#puzzle.terminal .cumulative-point {
+  fill: #e4b878;
+  stroke: #213524;
+  stroke-width: 1.5;
+}
+#puzzle.terminal .pareto-chart .share-value,
+#puzzle.terminal .pareto-chart .share-axis {
+  fill: #f2c78d;
+}
+#puzzle.terminal .pareto-chart .share-value {
+  paint-order: stroke;
+  stroke: #233524;
+  stroke-width: 4px;
+}
+#puzzle.terminal .pareto-chart .axis-caption {
+  font-size: 15px;
+}
+#puzzle.terminal .pareto-chart[data-focus='order'] .top-two rect,
+#puzzle.terminal .pareto-chart[data-focus='solved'] .top-two rect {
+  fill: #c6dc9e44;
+}
+#puzzle.terminal .lesson-legend {
+  font:
+    8px Consolas,
+    monospace;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 5px 0 0;
+}
+#puzzle.terminal .legend-bars {
+  color: #bbc99b;
+}
+#puzzle.terminal .legend-line {
+  color: var(--amber);
+}
+#puzzle.terminal .fault-picks {
+  margin-top: 9px;
+  gap: 5px;
+}
+#puzzle.terminal .fault-picks button {
+  font:
+    10px Consolas,
+    monospace;
+  padding: 5px 8px;
+}
+#puzzle.terminal .fault-picks [aria-pressed='true'] {
+  background: #c6dc9e44;
+  border-color: #d5e2ad;
+}
+#puzzle.terminal .selection-count {
+  color: #b5c397;
+  font:
+    9px Consolas,
+    monospace;
+  margin-top: 6px;
+}
+#puzzle.terminal .lesson-computer {
+  position: relative;
+  flex-shrink: 0;
+  border-left: 3px dotted #acba8b;
+  padding-left: 12px;
+}
+#puzzle.terminal .computer-label {
+  padding-right: 100px;
+  font:
+    8px Consolas,
+    monospace;
+  color: #abb990;
+  letter-spacing: 0.08em;
+  margin: 0 0 5px;
+}
+#puzzle.terminal .computer-message {
+  font:
+    12px/1.6 Consolas,
+    monospace;
+  color: #d0d8b3;
+  min-height: 3.2em;
+  margin: 5px 0;
+}
+#puzzle.terminal button.reveal-message {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  font:
+    10px Consolas,
+    monospace;
+  background: transparent;
+  padding: 4px 7px;
+}
+#puzzle.terminal .lesson-actions {
+  flex-shrink: 0;
+  margin-top: 11px;
+  gap: 8px;
+}
+#puzzle.terminal .lesson-actions button {
+  font-size: 12px;
+}
+#puzzle.terminal .footer {
+  flex-shrink: 0;
+  color: #9da982;
+  font:
+    8px Consolas,
+    monospace;
+  margin-top: 9px;
+  letter-spacing: 0.1em;
+}
+#puzzle.terminal .terminal-desk {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  width: min(1050px, 100%);
+  margin: 7px auto 0;
+  padding: 12px 23px;
+  background: linear-gradient(164deg, #c5b894, #a29473 50%, #b0a280);
+  border: 1px solid #6d654c;
+  border-top: 2px solid #dbcfb0;
+  box-shadow:
+    0 4px #4d4936,
+    0 10px 25px #141b1470,
+    inset 0 0 30px #584d3633;
+  color: #363c2c;
+  border-radius: 3px 3px 8px 8px;
+}
+#puzzle.terminal .terminal-nameplate {
+  font-size: 9px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+#puzzle.terminal .terminal-nameplate small {
+  display: block;
+  font-size: 8px;
+  font-weight: normal;
+  margin-top: 4px;
+  opacity: 0.75;
+}
+#puzzle.terminal .terminal-led {
+  width: 5px;
+  height: 5px;
+  display: inline-block;
+  margin-right: 8px;
+  background: #cbd79b;
+  box-shadow: 0 0 8px #d0e69caa;
+  border-radius: 50%;
+}
+#puzzle.terminal .terminal-desk label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font:
+    8px Consolas,
+    monospace;
+  text-transform: uppercase;
+}
+#puzzle.terminal input[type='range'] {
+  width: 77px;
+  height: 3px;
+  accent-color: #495b3f;
+}
+#puzzle.terminal button.terminal-hardware {
+  color: #d5ceb0;
+  background: linear-gradient(#515744, #383f30);
+  border: 1px solid #303827;
+  box-shadow:
+    0 2px #292e23,
+    inset 0 1px #849078;
+  border-radius: 2px;
+  font-size: 12px;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+#puzzle.terminal.terminal-room-only .terminal-stage {
+  visibility: hidden;
+}
+#puzzle.terminal .signal-glitch:after {
+  animation: terminal-signal-tear 320ms steps(1) both;
+  background:
+    repeating-linear-gradient(0deg, #d9e2ab22 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, transparent, #c4d99c38, transparent);
+}
+#puzzle.terminal .signal-glitch .lesson-chart,
+#puzzle.terminal .signal-glitch .technical {
+  animation: terminal-signal-drift 320ms steps(1) both;
+}
+#puzzle.terminal .signal-glitch .panel-id,
+#puzzle.terminal .signal-glitch .footer {
+  color: var(--amber);
+}
+@keyframes terminal-signal-tear {
+  0% {
+    clip-path: inset(29% 0 68%);
+    transform: translateX(-2px);
+    opacity: 0.55;
+  }
+  35% {
+    clip-path: inset(62% 0 36%);
+    transform: translateX(3px);
+    opacity: 0.4;
+  }
+  65% {
+    clip-path: inset(44% 0 53%);
+    transform: translateX(-1px);
+    opacity: 0.45;
+  }
+  100% {
+    clip-path: inset(44% 0 53%);
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes terminal-signal-drift {
+  0%,
+  100% {
+    transform: none;
+    filter: brightness(1);
+  }
+  15% {
+    transform: translateX(1px) skewX(0.12deg);
+  }
+  35% {
+    transform: translateX(-1px) skewX(-0.08deg);
+    filter: brightness(0.88);
+  }
+  65% {
+    transform: translateX(1px);
+    filter: brightness(0.96);
+  }
+  85% {
+    transform: none;
+    filter: brightness(1);
+  }
+}
+@media (max-width: 1150px) {
+  #puzzle.terminal {
+    padding: 35px 22px 14px;
+    gap: 11px;
+  }
+  #puzzle.terminal .terminal-stage {
+    grid-template-columns: 155px minmax(0, 1fr) 155px;
+    gap: 17px;
+  }
+  #puzzle.terminal .side {
+    padding: 12px 9px;
+  }
+  #puzzle.terminal .panel.holo {
+    padding: 14px 16px 10px;
+  }
+  #puzzle.terminal .terminal-desk {
+    gap: 12px;
+    padding: 10px 16px;
+  }
+  #puzzle.terminal .terminal-nameplate small,
+  #puzzle.terminal .terminal-channel {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  #puzzle.terminal .terminal-stage {
+    display: flex;
+    justify-content: center;
+  }
+  #puzzle.terminal .side {
+    display: none;
+  }
+  #puzzle.terminal .panel.holo {
+    max-width: 760px;
+  }
+  #puzzle.terminal .terminal-desk {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+  #puzzle.terminal .terminal-location {
+    display: none;
+  }
+}
+@media (max-height: 680px) {
+  #puzzle.terminal {
+    padding-top: 28px;
+    gap: 9px;
+  }
+  #puzzle.terminal .pareto-chart {
+    max-height: 25vh;
+  }
+  #puzzle.terminal .terminal-nameplate small {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #puzzle.terminal * {
+    animation: none !important;
+  }
+}
+
+/* The archive stays inside the same projection and existing ship scene. */
+#puzzle.terminal .body.chart-library-host,
+#puzzle.terminal .chart-lesson-body.visual-learning {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#puzzle.terminal .chart-library {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 7px;
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid #b1c69543;
+}
+#puzzle.terminal .chart-library label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+  font:
+    9px Consolas,
+    monospace;
+  color: #a8b68b;
+}
+#puzzle.terminal .chart-library select {
+  min-width: 0;
+  width: 100%;
+  max-width: 300px;
+  color: #e2dfbe;
+  background: #182b23;
+  border: 1px solid #8b9c7470;
+  padding: 4px 7px;
+  font:
+    12px Consolas,
+    monospace;
+}
+#puzzle.terminal .chart-library select:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+#puzzle.terminal .chart-library button {
+  padding: 3px 9px;
+  font:
+    20px/1 Consolas,
+    monospace;
+}
+#puzzle.terminal .chart-library-count {
+  white-space: nowrap;
+  font:
+    10px Consolas,
+    monospace;
+  color: #c8d2a5;
+}
+#puzzle.terminal .chart-lesson-body .lesson-heading {
+  font-size: clamp(18px, 1.6vw, 24px);
+  margin-bottom: 6px;
+}
+#puzzle.terminal .chart-lesson-body .lesson-nav {
+  margin-bottom: 5px;
+}
+#puzzle.terminal .chart-lesson-body .lesson-nav button {
+  padding: 3px 8px;
+}
+#puzzle.terminal .chart-lesson-body .lesson-workspace {
+  gap: 8px;
+}
+#puzzle.terminal .chart-lesson-body .lesson-chart {
+  display: flex;
+  flex-direction: column;
+}
+#puzzle.terminal .chart-lesson-body .lesson-chart h4,
+#puzzle.terminal .chart-lesson-body .lesson-dataset,
+#puzzle.terminal .chart-lesson-body .lesson-legend {
+  flex-shrink: 0;
+}
+#puzzle.terminal .chart-lesson-body .computer-message {
+  min-height: 2em;
+  max-height: 6em;
+  overflow: auto;
+  scrollbar-width: thin;
+  line-height: 1.5;
+}
+#puzzle.terminal .chart-lesson-body .lesson-actions {
+  margin-top: 8px;
+}
+#puzzle.terminal .learning-chart {
+  display: block;
+  width: 100%;
+  height: 0;
+  flex: 1;
+  max-height: 27vh;
+  min-height: 155px;
+  font:
+    17px Consolas,
+    monospace;
+}
+#puzzle.terminal .learning-chart text {
+  fill: #d1d8b2;
+}
+#puzzle.terminal .learning-chart .chart-axis-title {
+  font-size: 16px;
+}
+#puzzle.terminal .learning-chart .matrix-value {
+  font:
+    25px 'DRIFT Phosphor',
+    monospace;
+  fill: #f0ebc9;
+}
+#puzzle.terminal .learning-chart .chart-callout {
+  fill: var(--amber);
+}
+#puzzle.terminal .chart-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex-shrink: 0;
+  gap: 6px;
+  margin-top: 8px;
+}
+#puzzle.terminal .chart-choices button {
+  min-width: 0;
+  min-height: 43px;
+  padding: 6px 8px;
+  font:
+    11px/1.4 Consolas,
+    monospace;
+  text-align: left;
+  text-transform: none;
+}
+#puzzle.terminal .chart-choices button[aria-pressed='true'] {
+  color: #f1e9c6;
+  border-color: var(--amber);
+  background: #b99b4930;
+}
+@media (max-width: 600px) {
+  #puzzle.terminal .chart-library label {
+    font-size: 0;
+    gap: 0;
+  }
+  #puzzle.terminal .chart-choices {
+    grid-template-columns: 1fr;
+  }
+  #puzzle.terminal .chart-choices button {
+    min-height: 30px;
+  }
+}

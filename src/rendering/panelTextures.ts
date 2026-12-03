@@ -218,7 +218,15 @@ const BELT = 1.3 * CM;
 const BEVEL = 2 * CM;
 
 /** Paint colours of the wall's parts. */
-const WALL_PAINT = {
+export interface WallPaint {
+  readonly panel: Rgb;
+  readonly service: Rgb;
+  readonly kick: Rgb;
+  readonly header: Rgb;
+  readonly mark: Rgb;
+}
+
+const WALL_PAINT: WallPaint = {
   panel: [0.41, 0.448, 0.505],
   service: [0.29, 0.32, 0.37],
   kick: [0.21, 0.235, 0.275],
@@ -279,7 +287,14 @@ const HATCH_CENTRES = [0.5, -0.5] as const;
 const HATCH_BOLTS_X = [-9.5 * CM, 9.5 * CM] as const;
 const HATCH_BOLTS_Y = [-13.5 * CM, 13.5 * CM] as const;
 
-function sampleWall(u: number, v: number, bands: WallBands, seed: number, out: Sample): void {
+function sampleWall(
+  u: number,
+  v: number,
+  bands: WallBands,
+  seed: number,
+  out: Sample,
+  paints: WallPaint,
+): void {
   // --- Which band, and which panel of it ---
   const bandName = v < bands.sill ? 'kick' : v < bands.head ? 'main' : 'header';
   const v0 = bandName === 'kick' ? 0 : bandName === 'main' ? bands.sill : bands.head;
@@ -302,7 +317,7 @@ function sampleWall(u: number, v: number, bands: WallBands, seed: number, out: S
 
   let height = smooth(0, BEVEL, inside);
   let tone = 1;
-  let paint: Rgb = WALL_PAINT.panel;
+  let paint: Rgb = paints.panel;
 
   switch (part) {
     case 'panel': {
@@ -315,7 +330,7 @@ function sampleWall(u: number, v: number, bands: WallBands, seed: number, out: S
       break;
     }
     case 'service': {
-      paint = WALL_PAINT.service;
+      paint = paints.service;
       // Two access hatches with a bolt in each corner, a slotted vent
       // between them, and a painted tag above the upper hatch.
       for (const centre of HATCH_CENTRES) {
@@ -335,12 +350,12 @@ function sampleWall(u: number, v: number, bands: WallBands, seed: number, out: S
         tone *= 1 - cut * 0.6;
       }
       if (inBox(x + 6 * CM, y - halfY + 9 * CM, 4.5 * CM, 1.1 * CM, 0, 0.2 * CM) > 0.5) {
-        paint = WALL_PAINT.mark;
+        paint = paints.mark;
       }
       break;
     }
     case 'vent': {
-      paint = WALL_PAINT.kick;
+      paint = paints.kick;
       // Louvres: slats that each rise from shadow to a lit top edge. Set
       // high in the panel, clear of the baseboard that covers its foot.
       const louvre = inBox(x, y - 6 * CM, halfX - 9 * CM, halfY - 15 * CM, 2 * CM);
@@ -350,7 +365,7 @@ function sampleWall(u: number, v: number, bands: WallBands, seed: number, out: S
       break;
     }
     case 'plate': {
-      paint = WALL_PAINT.kick;
+      paint = paints.kick;
       // A bolt near each corner; the lower pair sits above the baseboard.
       const boltX = Math.abs(x) - (halfX - 6 * CM);
       height += dot(boltX, y - (halfY - 6 * CM), 1.1 * CM) * 0.5;
@@ -358,7 +373,7 @@ function sampleWall(u: number, v: number, bands: WallBands, seed: number, out: S
       break;
     }
     case 'header': {
-      paint = WALL_PAINT.header;
+      paint = paints.header;
       // An air grille: a long recess crossed by upright fins, set below
       // the cove that covers the top of the band.
       const grille = inBox(x, y + 9 * CM, 36 * CM, 3.4 * CM, 1.2 * CM);
@@ -400,6 +415,7 @@ export function generatePanelTextureData(
   size: number,
   seed: number,
   bands: WallBands = DEFAULT_WALL_BANDS,
+  paint: WallPaint = WALL_PAINT,
 ): PanelTextureData {
   if (!Number.isInteger(size) || size < 8) {
     throw new Error('generatePanelTextureData: size must be an integer of at least 8');
@@ -419,7 +435,7 @@ export function generatePanelTextureData(
     for (let x = 0; x < size; x++) {
       const u = (x + 0.5) / size;
       const v = (y + 0.5) / size;
-      if (kind === 'wall') sampleWall(u, v, bands, seed, s);
+      if (kind === 'wall') sampleWall(u, v, bands, seed, s, paint);
       else samplePlates(u, v, style, seed, s);
       const i = y * size + x;
       heights[i] = s.height;
@@ -498,8 +514,9 @@ export function createPanelTextures(
   size: number,
   seed: number,
   bands: WallBands = DEFAULT_WALL_BANDS,
+  paint: WallPaint = WALL_PAINT,
 ): PanelTextures {
-  const data = generatePanelTextureData(kind, size, seed, bands);
+  const data = generatePanelTextureData(kind, size, seed, bands, paint);
   const map = toTexture(data.color, size, true);
   const normalMap = toTexture(data.normal, size, false);
   return {

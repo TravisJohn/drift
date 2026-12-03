@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PuzzleOverlay, type PuzzleOverlayCallbacks } from '../../src/ui/puzzleOverlay';
 import type { PuzzleHost, PuzzleModule } from '../../src/learning/puzzleModule';
 
@@ -40,6 +40,7 @@ describe('PuzzleOverlay', () => {
       onComplete: onCompleteMock as PuzzleOverlayCallbacks['onComplete'],
     };
   });
+  afterEach(() => overlay.close());
 
   it('open mounts the module inside a titled panel', () => {
     overlay.open(module, callbacks);
@@ -88,5 +89,62 @@ describe('PuzzleOverlay', () => {
     overlay.open(module, callbacks);
     expect(module.mounted).toBe(2);
     expect(overlay.isOpen).toBe(true);
+  });
+
+  it('provides a labelled dialog, mouse exit and restores the previous focus', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    overlay.open(module, callbacks);
+    expect(document.querySelector('[role="dialog"]')!.getAttribute('aria-labelledby')).toBe(
+      'puzzle-title',
+    );
+    const close = document.querySelector<HTMLButtonElement>('.holo-close')!;
+    expect(document.activeElement).toBe(close);
+    close.click();
+    expect(document.activeElement).toBe(opener);
+    expect(onCloseMock).toHaveBeenCalledOnce();
+  });
+
+  it('keeps keyboard navigation inside the station and prevents gameplay key leakage', () => {
+    const gameplay = vi.fn();
+    window.addEventListener('keydown', gameplay);
+    try {
+      overlay.open(module, callbacks);
+      const close = document.querySelector<HTMLButtonElement>('.holo-close')!;
+      const controls = document.querySelectorAll<HTMLButtonElement>(
+        '#puzzle .terminal-desk button',
+      );
+      const last = controls[controls.length - 1]!;
+      last.focus();
+      const tab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        code: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      });
+      last.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(close);
+      close.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }));
+      expect(gameplay).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', gameplay);
+      overlay.close();
+    }
+  });
+
+  it('keeps mouse exit available in room view and makes the hidden projection inert', () => {
+    overlay.open(module, callbacks);
+    const room = [...document.querySelectorAll<HTMLButtonElement>('#puzzle button')].find(
+      (button) => button.textContent === 'Room view',
+    )!;
+    room.click();
+    expect(document.querySelector('.terminal-stage')!.hasAttribute('inert')).toBe(true);
+    expect(document.querySelector('#puzzle')!.classList.contains('terminal-room-only')).toBe(true);
+    expect(room.textContent).toBe('Restore projection');
+    document.querySelector<HTMLButtonElement>('.holo-close')!.click();
+    expect(overlay.isOpen).toBe(false);
+    expect(onCloseMock).toHaveBeenCalledOnce();
   });
 });
