@@ -45,3 +45,8 @@ export const WARM_RETRO: InteriorTheme = {
 export function parseBridgeTheme(value: string | null): BridgeThemeId {
   return value === 'warm-retro' ? value : 'classic';
 }
+
+/** Ship the approved look; Classic is an explicit development comparison only. */
+export function initialBridgeTheme(value: string | null, development: boolean): BridgeThemeId {
+  return development && value !== null ? parseBridgeTheme(value) : 'warm-retro';
+}
