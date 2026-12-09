@@ -1,0 +1,39 @@
+name: Publish tested DRIFT release
+on:
+  push:
+    branches: [release/production-2026-12-09]
+    paths: [.github/workflows/publish-production-2026-12-09.yml]
+permissions:
+  contents: write
+concurrency:
+  group: drift-production-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.actor == 'TravisJohn'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and load the reviewed source commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse origin/main)" = "1b26c5499b194498ca6f843a4cdb89e979d96794"
+          git bundle verify drift-production-2026-12-09.bundle
+          git fetch ./drift-production-2026-12-09.bundle refs/heads/production-release:refs/heads/prepared-release
+          test "$(git rev-parse prepared-release)" = "75d15bf7c621196abecc2d530e84ec7f37f86d26"
+          git merge-base --is-ancestor origin/main prepared-release
+          git switch prepared-release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --maxWorkers=2
+      - run: npm run lint
+      - run: npm run build
+      - name: Publish validated source to production branch
+        run: git push origin HEAD:main
