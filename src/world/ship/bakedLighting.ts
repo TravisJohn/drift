@@ -218,6 +218,7 @@ export function useBakedLight(
   material: THREE.MeshStandardMaterial,
   waver: { value: number },
   roomLevel: { value: number } = { value: 1 },
+  atmosphere?: import('./atmosphereLighting').AtmosphereUniforms,
 ): void {
   material.onBeforeCompile = (shader) => {
     const insert = (source: string, anchor: string, addition: string): string => {
@@ -228,14 +229,32 @@ export function useBakedLight(
     };
     shader.uniforms.uLightWaver = waver;
     shader.uniforms.uRoomLevel = roomLevel;
+    if (atmosphere) {
+      shader.uniforms.uAtmosphereBounds = atmosphere.bounds;
+      shader.uniforms.uAtmosphereTint = atmosphere.tint;
+    }
     shader.vertexShader = insert(
       insert(
         shader.vertexShader,
         '#include <common>',
-        'attribute vec3 bakedLight;\nattribute vec3 bakedWaver;\nuniform float uLightWaver;\nuniform float uRoomLevel;\nvarying vec3 vBakedLight;',
+        'attribute vec3 bakedLight;\nattribute vec3 bakedWaver;\nuniform float uLightWaver;\nuniform float uRoomLevel;\nvarying vec3 vBakedLight;' +
+          (atmosphere
+            ? '\nuniform vec4 uAtmosphereBounds[3];\nuniform vec3 uAtmosphereTint[4];'
+            : ''),
       ),
       '#include <begin_vertex>',
-      'vBakedLight = (bakedLight + bakedWaver * uLightWaver) * uRoomLevel;',
+      'vBakedLight = (bakedLight + bakedWaver * uLightWaver) * uRoomLevel;' +
+        (atmosphere
+          ? `
+        vec3 cabinPosition = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec3 cabinTint = uAtmosphereTint[0];
+        for (int zone = 0; zone < 3; zone++) {
+          vec4 b = uAtmosphereBounds[zone];
+          if (cabinPosition.x >= b.x - 0.15 && cabinPosition.x <= b.y + 0.15 && cabinPosition.z >= b.z - 0.15 && cabinPosition.z <= b.w + 0.15) cabinTint = uAtmosphereTint[zone + 1];
+        }
+        vBakedLight *= cabinTint;
+      `
+          : ''),
     );
     shader.fragmentShader = insert(
       insert(shader.fragmentShader, '#include <common>', 'varying vec3 vBakedLight;'),
@@ -246,6 +265,7 @@ export function useBakedLight(
     );
   };
   // Keeps Three from reusing an unpatched program for this material.
-  material.customProgramCacheKey = () => 'drift-baked-light';
+  material.customProgramCacheKey = () =>
+    atmosphere ? 'drift-baked-atmosphere-v1' : 'drift-baked-light';
   material.needsUpdate = true;
 }

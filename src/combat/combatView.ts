@@ -28,6 +28,7 @@ export function isFlightView(id: CombatViewId): boolean {
 export interface PilotState {
   /** The mouse over the view (CSS px), or null before it moves. */
   readonly pointer: Vec2 | null;
+  readonly reticleScale?: number;
 }
 
 export interface CombatView {
@@ -40,6 +41,8 @@ export interface CombatView {
    * view, or null when it asks for nothing (e.g. sitting on the ship).
    */
   aimAt(pointer: Vec2, view: CombatSnapshot): number | null;
+  /** Reproject existing gun direction when the view or viewport changes. */
+  pointerForAim?(view: CombatSnapshot): Vec2;
   /** Draw one frame; `dt` moves visual-only effects. */
   draw(view: CombatSnapshot, dt: number, pilot: PilotState): void;
 }

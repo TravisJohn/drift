@@ -17,7 +17,7 @@ describe('decorative dashboard Python playback', () => {
     vi.useRealTimers();
   });
 
-  it('plays silently only while the archive is active, and releases its timer on close', () => {
+  it('plays silently while active, and releases its timer on close', () => {
     expect(instruments.element.getAttribute('aria-hidden')).toBe('true');
     expect(instruments.element.textContent).toContain('PLAYBACK');
     const code = instruments.element.querySelector('.deck-code-lines')!;
@@ -45,8 +45,18 @@ describe('decorative dashboard Python playback', () => {
     Object.defineProperty(media, 'matches', { value: true, configurable: true });
     media.dispatchEvent(new Event('change'));
     expect(vi.getTimerCount()).toBe(0);
-    expect(instruments.element.querySelector('.deck-code-lines')!.textContent).toContain(
-      'yield packet.signal',
-    );
+    expect(instruments.element.textContent).toContain('yield packet.signal');
+  });
+
+  it('keeps independent streams and reuses their rows during prolonged playback', () => {
+    const codes = [...instruments.element.querySelectorAll('.deck-code-lines')];
+    expect(codes).toHaveLength(3);
+    const rows = [...instruments.element.querySelectorAll('.deck-code-lines > div')];
+    const before = codes.map((code) => code.textContent);
+    instruments.setActive(true);
+    vi.advanceTimersByTime(20000);
+    for (const [i, code] of codes.entries()) expect(code.textContent).not.toBe(before[i]);
+    expect([...instruments.element.querySelectorAll('.deck-code-lines > div')]).toEqual(rows);
+    expect(instruments.element.querySelectorAll('button, input, textarea')).toHaveLength(0);
   });
 });

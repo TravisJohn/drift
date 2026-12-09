@@ -19,6 +19,7 @@ import { CelestialBodies } from './celestialBodies';
 import { ShipExterior } from './shipExterior';
 import { createSpaceUniforms } from './bodyMaterials';
 import { projectionScale } from './starLook';
+import { OpeningBackdrop } from './openingBackdrop';
 
 /**
  * Where the key light sits. Chosen so a docked body, seen from the ship,
@@ -35,6 +36,9 @@ export class SpaceScene {
   private elapsed = 0;
   private readonly bodies: CelestialBodies;
   private readonly exterior: ShipExterior;
+  private readonly openingBackdrop = new OpeningBackdrop();
+  private opening = false;
+  private readonly key = new THREE.DirectionalLight(0xdfe8f5, 3.0);
 
   constructor(specs: readonly LocationSpec[], layout: ShipLayout) {
     this.sky = new SkyDome();
@@ -44,16 +48,16 @@ export class SpaceScene {
     this.exterior.group.visible = false; // only shown in the cinematic shot
 
     // A cold key light plus faint fill so bodies and hull read in the dark.
-    const key = new THREE.DirectionalLight(0xdfe8f5, 3.0);
-    key.position.copy(KEY_LIGHT_DIRECTION);
-    this.scene.add(key, new THREE.AmbientLight(0x1a2030, 1.2));
+    this.key.position.copy(KEY_LIGHT_DIRECTION);
+    this.scene.add(this.key, new THREE.AmbientLight(0x1a2030, 1.2));
 
     this.scene.add(
       this.sky.group,
       this.starfield.points,
-      this.warp.lines,
+      this.warp.mesh,
       this.bodies.group,
       this.exterior.group,
+      this.openingBackdrop.mesh,
     );
   }
 
@@ -75,12 +79,17 @@ export class SpaceScene {
   /** Advance the drift and re-place bodies (called once per fixed update). */
   update(dt: number, view: TravelView): void {
     this.elapsed += dt;
-    this.sky.update(this.elapsed);
-    this.starfield.update(dt, view.driftSpeed, this.elapsed);
-    this.warp.update(dt, view.driftSpeed);
+    if (this.opening) this.openingBackdrop.update(this.elapsed);
+    const drive = this.opening ? 0 : view.driftSpeed;
+    // Hand the sky over to flowing trails before cruise, then reveal it again on approach.
+    const points = 1 - THREE.MathUtils.smoothstep(drive, 0.18, 0.84);
+    this.sky.setStarVisibility(this.opening ? 0 : points);
+    this.starfield.update(dt, drive, points);
+    this.warp.update(dt, drive);
     this.bodies.update(this.elapsed);
-    this.bodies.apply(view);
-    this.exterior.setEngineIntensity(view.engineIntensity);
+    if (this.opening) this.bodies.showOpening();
+    else this.bodies.apply(view);
+    this.exterior.setEngineIntensity(this.opening ? 0.15 : view.engineIntensity);
     if (this.exterior.group.visible) this.exterior.update(this.elapsed);
   }
 
@@ -90,6 +99,33 @@ export class SpaceScene {
    */
   setExteriorVisible(visible: boolean): void {
     this.exterior.group.visible = visible;
+  }
+
+  /** A title-only horizon behind the actual ship. Never changes journey state. */
+  showOpening(): void {
+    this.opening = true;
+    this.key.color.setHex(0xffead0);
+    this.key.position.set(0.4, 0.8, -0.6);
+    this.key.intensity = 4.2;
+    this.openingBackdrop.mesh.visible = true;
+    this.sky.group.visible = false;
+    this.starfield.points.visible = false;
+    this.bodies.group.visible = false;
+    this.bodies.showOpening();
+    this.setExteriorVisible(true);
+  }
+
+  /** Restore actual travel before either guided or free entry draws the cabin. */
+  restoreJourney(view: TravelView): void {
+    this.opening = false;
+    this.key.color.setHex(0xdfe8f5);
+    this.key.position.copy(KEY_LIGHT_DIRECTION);
+    this.key.intensity = 3;
+    this.openingBackdrop.mesh.visible = false;
+    this.sky.group.visible = true;
+    this.bodies.group.visible = true;
+    this.setExteriorVisible(false);
+    this.update(0, view);
   }
 
   /** The box around the whole hull (the drone's tether is measured from it). */
@@ -108,5 +144,6 @@ export class SpaceScene {
     this.warp.dispose();
     this.bodies.dispose();
     this.exterior.dispose();
+    this.openingBackdrop.dispose();
   }
 }

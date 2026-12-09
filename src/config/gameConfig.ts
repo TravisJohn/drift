@@ -4,6 +4,8 @@
  * Everything that affects feel (speeds, durations, camera behavior) belongs
  * here, not hardcoded inside systems, so the vibe can be tuned in one place.
  */
+import { WARP_ENGAGE_SECONDS } from '../content/shipVoice';
+
 export const gameConfig = {
   /** Fixed simulation rate (D8): logic always steps at this frequency. */
   simulation: {
@@ -103,7 +105,8 @@ export const gameConfig = {
 
   /** Autopilot travel timings (seconds). */
   travel: {
-    departDuration: 5,
+    // Reach full warp as Vector says “Warp drive engaged”.
+    departDuration: WARP_ENGAGE_SECONDS,
     arriveDuration: 5,
     /**
      * Multiplier on each destination's cruise time. 1 = PRD pacing;
@@ -191,7 +194,7 @@ export const gameConfig = {
       electricalLevel: 0.22,
       airLevel: 0.5,
       rumbleIdle: 0.25,
-      rumbleCruise: 0.85,
+      rumbleCruise: 1.12,
       engineRoomBoost: 0.8,
       /** Outside the ship, in vacuum: only a faint thrum gets through. */
       outsideLevel: 0.2,
@@ -229,10 +232,10 @@ export const gameConfig = {
   /** Space scene (M4). The ship never moves; space moves around it (D2). */
   space: {
     /** Near stars that slide past during travel (the sense of motion). */
-    starCount: 900,
+    starCount: 480,
     /** World-space glow diameter of the smallest and largest near star. */
-    starMinSize: 0.2,
-    starMaxSize: 1.0,
+    starMinSize: 0.12,
+    starMaxSize: 0.55,
     /** Stars live in a cube of this half-size, centered on the ship. */
     starExtent: 240,
     /** No stars spawn within this radius of the ship (they'd sit indoors). */
@@ -246,14 +249,14 @@ export const gameConfig = {
     /** The distant sky: stars too far away to ever move, plus the nebula. */
     sky: {
       radius: 900,
-      starCount: 4200,
+      starCount: 6200,
       /** World-space glow diameters at `radius` (a few pixels on screen). */
-      starMinSize: 3.5,
-      starMaxSize: 24,
+      starMinSize: 1.4,
+      starMaxSize: 5.0,
       /** Share of stars gathered into the galactic band, 0..1. */
-      bandShare: 0.45,
+      bandShare: 0.54,
       /** Thickness of the band (standard deviation, radians of latitude). */
-      bandSpread: 0.16,
+      bandSpread: 0.115,
       /** Overall brightness of the nebula clouds. */
       nebulaIntensity: 0.7,
       /** Pixels per side of each face of the baked nebula texture. */
@@ -508,9 +511,8 @@ export const gameConfig = {
       energyRefill: 13,
       /** Starting a boost needs at least this much energy (an empty bar waits). */
       boostMinStart: 25,
-      /** Damage from ramming a raider or scraping a rock. */
+      /** Damage from ramming a raider. Rock contact ends the drill. */
       ramDamage: 20,
-      rockDamage: 9,
     },
     lasers: {
       cooldown: 0.135,

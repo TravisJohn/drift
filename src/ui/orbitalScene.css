@@ -1,0 +1,216 @@
+@font-face {
+  font-family: 'DRIFT Phosphor';
+  src: url('../../prototypes/assets/DriftPhosphor.woff') format('woff');
+  font-display: swap;
+}
+.orbit-menu {
+  --mint: #b7d9cc;
+  --gutter: clamp(30px, 7vw, 128px);
+  background: #080d10;
+}
+.orbit-menu .nebula-scene {
+  overflow: hidden;
+  animation: none;
+  background: #070c0e;
+}
+.orbit-menu .nebula-shade {
+  background:
+    linear-gradient(90deg, #05090c44, transparent 39%),
+    linear-gradient(0deg, #05080b77, transparent 17%, transparent 96%, #04060922);
+}
+.orbit-horizon,
+.orbit-dust {
+  position: absolute;
+  inset: -14px;
+  will-change: transform;
+}
+.orbit-horizon {
+  background: url('./orbital-horizon.webp') center / cover no-repeat;
+}
+.orbit-dust i {
+  position: absolute;
+  width: 1.5px;
+  height: 1.5px;
+  border-radius: 50%;
+  background: #d9d6bd;
+  box-shadow: 0 0 3px #f4e4c9;
+}
+.orbit-vessel {
+  position: absolute;
+  left: 44%;
+  top: 44%;
+  width: clamp(118px, 11.5vw, 210px);
+  aspect-ratio: 416 / 260;
+  will-change: transform;
+}
+.orbit-vessel canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.orbit-vessel:empty {
+  background: url('./orbital-hull.webp') center / contain no-repeat;
+}
+.orbit-menu .nebula-content {
+  padding: 0;
+  width: min(410px, 42vw);
+  margin: clamp(55px, 18vh, 240px) 0 35px;
+}
+.orbit-menu .nebula-kicker {
+  color: #b1bcb6;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  gap: 10px;
+}
+.orbit-menu .nebula-kicker::before {
+  width: 24px;
+  height: 1px;
+  background: #c3b08c;
+}
+.orbit-menu h1 {
+  margin: 12px 0 4px -3px;
+  transform: none;
+  font:
+    600 clamp(70px, 7.1vw, 118px)/1 Bahnschrift,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.065em;
+  color: #dce6df;
+  background: repeating-linear-gradient(0deg, #dfe6de 0 3px, #a3b6ae 3px 4px);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.orbit-menu .nebula-tagline {
+  color: #a3b4b0;
+  font-size: 12px;
+  margin: 7px 0 0;
+  letter-spacing: 0.045em;
+}
+.orbit-menu nav {
+  --step: 49px;
+  margin: clamp(40px, 8vh, 85px) 0 0;
+  width: 215px;
+}
+.orbit-menu nav::before {
+  left: auto;
+  right: 7px;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  width: 312px;
+  height: 444px;
+  border: 1px solid #a9cec347;
+  background: transparent;
+  border-radius: 50%;
+  pointer-events: none;
+  clip-path: inset(0 0 0 74%);
+  mask-image: linear-gradient(transparent, black 25% 75%, transparent);
+}
+.orbit-menu nav button {
+  position: relative;
+  justify-content: flex-start;
+  flex-direction: row-reverse;
+  padding: 0;
+  margin-left: auto;
+  width: 100%;
+  gap: 16px;
+  height: var(--step);
+  font:
+    400 14px/1.3 'DRIFT Phosphor',
+    Consolas,
+    monospace;
+  color: #a6bbb4;
+  letter-spacing: 0.1em;
+}
+.orbit-menu nav button:first-child,
+.orbit-menu nav button:last-child {
+  right: 9px;
+}
+.orbit-menu nav button::before {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  transform: none;
+  border-radius: 50%;
+  background: #0c1619;
+  border: 1px solid #849890;
+  box-shadow: none;
+}
+.orbit-menu nav button:is(:focus, :hover)::before {
+  border-color: #d2e4d4;
+  background: #d6e4cf;
+  box-shadow:
+    inset 0 0 0 3px #192522,
+    0 0 9px #bdedc34d;
+}
+.orbit-menu nav button:is(:focus, :hover) {
+  color: #edf2df;
+}
+.orbit-menu .nebula-footer {
+  margin-top: auto;
+  min-height: 68px;
+  border: 0;
+  color: #93a29e;
+}
+.orbit-menu .nebula-footer > span:nth-child(2) {
+  display: none;
+}
+.orbit-motion {
+  border: 0;
+  background: #070c1144;
+  padding: 11px 2px;
+  color: #b3bcb4;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.orbit-motion:focus-visible {
+  outline: 1px solid var(--mint);
+  outline-offset: 3px;
+}
+.orbit-menu dialog {
+  border-color: #69776c;
+  background: #0e181b;
+}
+@media (max-width: 700px) {
+  .orbit-horizon {
+    background-position: 61% 50%;
+  }
+  .orbit-vessel {
+    left: 44%;
+    top: 24%;
+    width: 108px;
+  }
+  .orbit-menu .nebula-content {
+    width: 95%;
+    margin: clamp(130px, 34vh, 280px) 0 20px;
+  }
+  .orbit-menu h1 {
+    font-size: clamp(58px, 16vw, 88px);
+  }
+  .orbit-menu nav {
+    --step: 44px;
+    width: 215px;
+    margin-top: 31px;
+  }
+  .orbit-menu .nebula-shade {
+    background:
+      linear-gradient(0deg, #04090dcc, transparent 59%),
+      linear-gradient(90deg, #02080c40, transparent 86%);
+  }
+  .orbit-menu .nebula-footer {
+    min-height: 48px;
+  }
+}
+@media (max-height: 530px) and (min-width: 701px) {
+  .orbit-menu .nebula-content {
+    margin-top: 25px;
+    margin-bottom: 14px;
+  }
+  .orbit-menu nav {
+    --step: 38px;
+    margin-top: 22px;
+  }
+  .orbit-menu .nebula-footer {
+    min-height: 36px;
+  }
+}

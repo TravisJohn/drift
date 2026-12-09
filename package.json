@@ -30,7 +30,8 @@
     "format:check": "prettier --check \"src/**/*.{ts,css}\" \"tests/**/*.ts\" \"tools/**/*.ts\""
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "yaml": "^2.9.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

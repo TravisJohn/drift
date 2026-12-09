@@ -1,0 +1,440 @@
+.nebula-menu {
+  --mint: #73efca;
+  --gutter: clamp(24px, 5vw, 96px);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  isolation: isolate;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--gutter);
+  color: #f2f4ec;
+  background: #05130f;
+  font:
+    13px/1.5 Consolas,
+    'Courier New',
+    monospace;
+}
+.nebula-menu *,
+.nebula-menu *::before,
+.nebula-menu *::after {
+  box-sizing: border-box;
+}
+.nebula-menu button {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+}
+.nebula-scene,
+.nebula-shade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.nebula-scene {
+  background: #071914 url('./nebula-flight.webp') center center / cover no-repeat;
+  animation: nebula-drift 42s ease-in-out infinite alternate;
+}
+@keyframes nebula-drift {
+  to {
+    transform: scale(1.045) translateX(-0.4%);
+  }
+}
+.nebula-shade {
+  background:
+    linear-gradient(90deg, #02100fc4, #03121019 44%, transparent 75%),
+    linear-gradient(0deg, #030e10ed 0%, transparent 32%, transparent 86%, #02100f70);
+}
+.nebula-header,
+.nebula-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nebula-header {
+  min-height: clamp(64px, 9vh, 94px);
+  border-bottom: 1px solid #b3eddb34;
+}
+.nebula-header b,
+.nebula-channel b,
+.nebula-footer b {
+  color: #77ad9a;
+  font-weight: 400;
+}
+.nebula-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #c2d5cb;
+}
+.nebula-insignia {
+  display: inline-block;
+  width: 27px;
+  height: 15px;
+  transform: skew(-26deg);
+  background: linear-gradient(
+    90deg,
+    var(--mint) 0 25%,
+    transparent 25% 35%,
+    var(--mint) 35% 60%,
+    transparent 60% 70%,
+    var(--mint) 70%
+  );
+}
+.nebula-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #ceded3;
+}
+.nebula-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 9px #6feec5a8;
+}
+.nebula-content {
+  margin: auto 0;
+  padding: clamp(30px, 7vh, 90px) 0;
+  width: min(450px, 100%);
+}
+.nebula-kicker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.23em;
+  text-transform: uppercase;
+  color: var(--mint);
+  font-weight: 600;
+}
+.nebula-kicker::before {
+  content: '';
+  width: 39px;
+  height: 2px;
+  background: var(--mint);
+}
+.nebula-menu h1 {
+  margin: 14px 0 12px -5px;
+  width: max-content;
+  font:
+    950 clamp(76px, 8.7vw, 145px)/0.84 'Arial Black',
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.065em;
+  transform: scaleX(1.07);
+  transform-origin: left;
+  color: #f5f4e9;
+}
+.nebula-tagline {
+  font-size: clamp(13px, 1.05vw, 17px);
+  color: #c0cfc6;
+  margin: 17px 0 0;
+}
+.nebula-menu nav {
+  margin-top: clamp(32px, 7vh, 86px);
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+}
+.nebula-menu nav::before {
+  content: '';
+  position: absolute;
+  width: 1px;
+  background: #70c6a25c;
+  left: 9px;
+  top: 24px;
+  bottom: 24px;
+}
+.nebula-menu nav button {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 0 18px 0 3px;
+  height: 49px;
+  background: transparent;
+  border: 0;
+  color: #a9bab1;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-align: left;
+}
+.nebula-menu nav button::before {
+  content: '';
+  width: 13px;
+  height: 13px;
+  transform: rotate(45deg);
+  background: #0a1d19;
+  border: 1px solid #6e9989;
+}
+.nebula-menu nav button:is(:focus, :hover) {
+  color: white;
+  outline: none;
+}
+.nebula-menu nav button:is(:focus, :hover)::before {
+  background: var(--mint);
+  border-color: var(--mint);
+  box-shadow: 0 0 13px #56e1b65c;
+}
+.nebula-message {
+  color: var(--mint);
+  margin: 8px 0;
+}
+.nebula-message:empty {
+  display: none;
+}
+.nebula-transmission {
+  position: absolute;
+  right: var(--gutter);
+  bottom: clamp(80px, 11vh, 124px);
+  width: 245px;
+  padding: 16px 19px 14px;
+  text-align: left;
+  border: 1px solid #a3d3bd54;
+  background: #061710c7;
+  backdrop-filter: blur(9px);
+}
+.nebula-transmission::before,
+.nebula-transmission::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: solid var(--mint);
+}
+.nebula-transmission::before {
+  left: -1px;
+  top: -1px;
+  border-width: 1px 0 0 1px;
+}
+.nebula-transmission::after {
+  right: -1px;
+  bottom: -1px;
+  border-width: 0 1px 1px 0;
+}
+.nebula-transmission:is(:hover, :focus-visible) {
+  background: #12352adf;
+  outline: 1px solid var(--mint);
+}
+.nebula-channel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a4cdba;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.nebula-channel i {
+  width: 17px;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, var(--mint) 0 2px, transparent 2px 4px);
+  clip-path: polygon(
+    0 35%,
+    25% 35%,
+    25% 10%,
+    45% 10%,
+    45% 24%,
+    65% 24%,
+    65% 0,
+    84% 0,
+    84% 35%,
+    100% 35%,
+    100% 64%,
+    84% 64%,
+    84% 100%,
+    65% 100%,
+    65% 76%,
+    45% 76%,
+    45% 90%,
+    25% 90%,
+    25% 65%,
+    0 65%
+  );
+}
+.nebula-recording {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font:
+    600 19px/1.4 'Segoe UI',
+    sans-serif;
+}
+.nebula-play {
+  border: 1px solid #79bda57d;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+}
+.nebula-play::after {
+  content: '';
+  margin-left: 2px;
+  border-block: 4px solid transparent;
+  border-left: 6px solid var(--mint);
+}
+.nebula-footer {
+  min-height: 58px;
+  border-top: 1px solid #b3eddb34;
+  color: #a0b5aa;
+  font-size: 9px;
+}
+.nebula-keys {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.nebula-keys kbd {
+  border: 1px solid #91b9a65c;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.nebula-keys kbd:nth-child(2) {
+  margin-right: 4px;
+}
+.nebula-keys kbd:nth-child(3) {
+  margin-left: 14px;
+  margin-right: 4px;
+}
+.nebula-menu dialog {
+  width: min(430px, calc(100% - 32px));
+  max-height: 82dvh;
+  overflow-y: auto;
+  border: 1px solid #759888;
+  color: #e8eee6;
+  background: #0b201b;
+  padding: 32px;
+  box-shadow: 0 20px 100px #0009;
+}
+.nebula-menu dialog::backdrop {
+  background: #03100dc7;
+  backdrop-filter: blur(6px);
+}
+.nebula-menu dialog h2 {
+  font:
+    650 30px/1.2 'Segoe UI',
+    sans-serif;
+  margin: 18px 0 22px;
+}
+.nebula-menu dialog form {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+}
+.nebula-close {
+  background: none;
+  border: 0;
+  font-size: 24px !important;
+  min-width: 36px;
+  min-height: 36px;
+}
+.nebula-menu dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 0;
+}
+.nebula-menu dt,
+.nebula-menu dd {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid #c6f5de22;
+}
+.nebula-menu dd {
+  text-align: right;
+  color: var(--mint);
+}
+.nebula-menu audio {
+  width: 100%;
+}
+.nebula-menu details {
+  margin-top: 16px;
+}
+.nebula-menu summary {
+  color: var(--mint);
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .nebula-header {
+    font-size: 8px;
+    letter-spacing: 0.09em;
+  }
+  .nebula-identity {
+    gap: 6px;
+  }
+  .nebula-scene {
+    background-position: 62% center;
+  }
+  .nebula-shade {
+    background:
+      linear-gradient(0deg, #020d0ef8 4%, #031210b0 47%, transparent 83%),
+      linear-gradient(90deg, #00120e61, transparent 90%);
+  }
+  .nebula-content {
+    padding-top: clamp(76px, 18vh, 155px);
+    padding-bottom: 24px;
+  }
+  .nebula-menu h1 {
+    font-size: clamp(72px, 21vw, 115px);
+  }
+  .nebula-menu nav {
+    margin-top: 25px;
+  }
+  .nebula-menu nav button {
+    height: 44px;
+  }
+  .nebula-transmission {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    width: min(100%, 290px);
+    margin-bottom: 18px;
+  }
+  .nebula-footer {
+    min-height: 44px;
+  }
+}
+@media (max-width: 375px) {
+  .nebula-status {
+    font-size: 0;
+  }
+}
+@media (max-height: 530px) and (min-width: 701px) {
+  .nebula-header,
+  .nebula-footer {
+    min-height: 36px;
+  }
+  .nebula-content {
+    padding: 16px 0;
+  }
+  .nebula-menu h1 {
+    font-size: 72px;
+  }
+  .nebula-menu nav {
+    margin-top: 15px;
+  }
+  .nebula-menu nav button {
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nebula-scene {
+    animation: none;
+  }
+}

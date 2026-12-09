@@ -218,16 +218,16 @@ export function createExteriorProjection(layout: ShipLayout): THREE.Group {
   const surface = new THREE.MeshBasicMaterial({
     color: 0x248ad2,
     transparent: true,
-    opacity: 0.18,
+    opacity: 0.075,
     depthWrite: false,
     fog: false,
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
   const line = new THREE.LineBasicMaterial({
-    color: new THREE.Color(0.28, 0.85, 1.4),
+    color: new THREE.Color(0.12, 0.48, 0.8),
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.38,
     depthWrite: false,
     fog: false,
     blending: THREE.AdditiveBlending,
@@ -235,7 +235,7 @@ export function createExteriorProjection(layout: ShipLayout): THREE.Group {
   const light = new THREE.MeshBasicMaterial({
     color: 0x94e6ff,
     transparent: true,
-    opacity: 0.65,
+    opacity: 0.35,
     depthWrite: false,
     fog: false,
     blending: THREE.AdditiveBlending,
@@ -245,10 +245,17 @@ export function createExteriorProjection(layout: ShipLayout): THREE.Group {
   const nozzle = engines[0]!;
   (nozzle.material as THREE.Material).dispose();
   engines[2]!.geometry.dispose();
-  for (const geometry of [hull, detail, nozzle.geometry]) {
+  const detailLine = line.clone();
+  detailLine.opacity = 0.1;
+  const detailSurface = surface.clone();
+  detailSurface.opacity = 0.035;
+  for (const [index, geometry] of [hull, detail, nozzle.geometry].entries()) {
     group.add(
-      new THREE.Mesh(geometry, surface),
-      new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 32), line),
+      new THREE.Mesh(geometry, index === 1 ? detailSurface : surface),
+      new THREE.LineSegments(
+        new THREE.EdgesGeometry(geometry, 32),
+        index === 1 ? detailLine : line,
+      ),
     );
   }
   group.add(engines[1]!);

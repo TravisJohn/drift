@@ -29,6 +29,12 @@ export class PuzzleOverlay {
   get isOpen(): boolean {
     return this.root !== null;
   }
+  get guideHost(): HTMLElement | null {
+    return this.root;
+  }
+  get activeModuleId(): string | null {
+    return this.module?.id ?? null;
+  }
 
   open(
     module: PuzzleModule,
@@ -40,6 +46,11 @@ export class PuzzleOverlay {
     this.callbacks = callbacks;
     this.previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    if (module.presentation === 'coding') {
+      this.openCoding(module, callbacks, parent);
+      return;
+    }
 
     this.root = document.createElement('div');
     this.root.id = 'puzzle';
@@ -198,6 +209,70 @@ export class PuzzleOverlay {
     callbacks?.onClose();
   }
 
+  private openCoding(
+    module: PuzzleModule,
+    callbacks: PuzzleOverlayCallbacks,
+    parent: HTMLElement,
+  ): void {
+    const root = document.createElement('div');
+    root.id = 'puzzle';
+    root.className = 'coding-terminal';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-labelledby', 'puzzle-title');
+    this.root = root;
+    const panel = document.createElement('section');
+    panel.className = 'coding-panel';
+    const header = document.createElement('header');
+    header.className = 'coding-header';
+    const heading = document.createElement('div');
+    const brand = document.createElement('p');
+    brand.className = 'coding-brand';
+    brand.textContent = 'DRIFT / LEARNING LAB';
+    const title = document.createElement('h2');
+    title.id = 'puzzle-title';
+    title.textContent = module.title;
+    heading.append(brand, title);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'coding-close';
+    close.textContent = 'Return to ship ×';
+    close.addEventListener('click', () => this.requestClose());
+    header.append(heading, close);
+    const body = document.createElement('div');
+    body.className = 'coding-body';
+    panel.append(header, body);
+    const location = document.createElement('p');
+    location.className = 'coding-location';
+    location.textContent = 'ABOARD RV DRIFT';
+    root.append(panel, location);
+    parent.append(root);
+    document.addEventListener('keydown', this.onKeyDown);
+    try {
+      module.mount(body, {
+        close: () => this.requestClose(),
+        complete: () => {
+          this.callbacks?.onComplete();
+          this.requestClose();
+        },
+      });
+      if (callbacks.readTelemetry) {
+        const refresh = (): void => {
+          const data = callbacks.readTelemetry!();
+          location.textContent = `ABOARD RV DRIFT · ${data.location.toUpperCase()} · ${data.phase.toUpperCase()}`;
+        };
+        refresh();
+        this.telemetryTimer = window.setInterval(() => {
+          if (!document.hidden) refresh();
+        }, 500);
+      }
+      close.focus();
+    } catch (error) {
+      this.close();
+      throw error;
+    }
+  }
+
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     // Keep space, arrows and movement keys inside the holographic activity.
     event.stopPropagation();
@@ -208,7 +283,7 @@ export class PuzzleOverlay {
     if (event.key === 'Tab' && this.root) {
       const focusable = [
         ...this.root.querySelectorAll<HTMLElement>(
-          'button:not(:disabled):not([hidden]), input:not(:disabled), select:not(:disabled), [tabindex="0"]',
+          'button:not(:disabled):not([hidden]), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex="0"]',
         ),
       ].filter((node) => !node.closest('[inert], [hidden]'));
       const first = focusable[0],

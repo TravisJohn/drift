@@ -87,6 +87,13 @@ export class InputManager {
     this.setLooking(false);
   }
 
+  /** Menus and guidance release held keys, edge presses and accumulated look. */
+  release(): void {
+    this.onBlur();
+    this.lookDx = 0;
+    this.lookDy = 0;
+  }
+
   /** Current movement axes; sampled once per fixed update. */
   sample(): InputActions {
     const axis = (neg: boolean, pos: boolean): number => (pos ? 1 : 0) - (neg ? 1 : 0);

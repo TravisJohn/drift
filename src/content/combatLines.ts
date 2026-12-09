@@ -27,6 +27,7 @@ export type CombatMoment =
   | 'cooled'
   | 'shieldsDown'
   | 'hullCritical'
+  | 'collision'
   | 'won'
   | 'lost';
 
@@ -54,6 +55,7 @@ export const combatLines: Record<CombatMoment, readonly string[]> = {
   hullCritical: ['Hull is getting thin. Boost out of their fire.'],
   won: ['Sector clear. The crew slept through all of it. Score {score}.'],
   lost: ['Hull breach drill failed. The real ship is fine. Shall we go again?'],
+  collision: ['Asteroid collision. Drill ended. The real ship is safe. Ready to try again?'],
 };
 
 /** The warning for a raider missile coming from each side. */
@@ -93,7 +95,7 @@ export function momentFor(event: CombatEvent, killsSoFar: number): CombatMoment 
     case 'won':
       return 'won';
     case 'lost':
-      return 'lost';
+      return event.reason === 'collision' ? 'collision' : 'lost';
     default:
       return null;
   }

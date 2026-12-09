@@ -82,6 +82,19 @@ export class DroneController {
     };
   }
 
+  /** Reposition for an optional orientation; no checkpoint or journey is reset. */
+  place(position: Vec3): void {
+    this.position = vec3(position.x, position.y, position.z);
+    this.prevPosition = this.position;
+    this.velocity = vec3();
+    this.yaw = 0;
+    this.leanPitch = 0;
+    this.leanRoll = 0;
+    this.bobPhase = 0;
+    this.bobOffset = 0;
+    this.tetherStrain = 0;
+  }
+
   update(
     dt: number,
     input: InputActions,

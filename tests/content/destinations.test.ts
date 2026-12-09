@@ -27,12 +27,12 @@ describe('destinations content', () => {
     }
   });
 
-  it('reaches the abandoned station exactly sixty seconds after engaging', () => {
+  it('reaches the abandoned station after the spoken departure, cruise and final approach', () => {
     const target = getLocation('vesper');
     const ship = new ShipState(START_LOCATION_ID, gameConfig.travel);
     ship.beginTravel(target.id, target.travelTime * gameConfig.travel.cruiseScale);
-    expect(ship.secondsToArrival).toBe(60);
-    ship.update(5);
+    expect(ship.secondsToArrival).toBeCloseTo(65.194);
+    ship.update(gameConfig.travel.departDuration);
     expect(ship.secondsToArrival).toBe(55);
     ship.update(54.875);
     expect(ship.secondsToArrival).toBe(0.125);

@@ -35,6 +35,8 @@ import type { DifficultyId } from '../combat/combatTypes';
 import { TravellerLog } from '../state/travellerLog';
 import { LogbookPanel } from './dashboard/logbookPanel';
 import { DeckInstruments } from './dashboard/deckInstruments';
+import type { ShipAtmosphere } from '../state/shipAtmosphere';
+import type { OnboardRadio } from '../audio/onboardRadio';
 
 export type { DashboardTabId } from './dashboard/panel';
 
@@ -66,7 +68,10 @@ const TAB_KEYS: Record<string, number> = {
 };
 
 export class DashboardOverlay {
-  constructor(private readonly logbook = new TravellerLog()) {}
+  constructor(
+    private readonly logbook = new TravellerLog(),
+    private readonly environment?: { atmosphere: ShipAtmosphere; radio: OnboardRadio },
+  ) {}
   private root: HTMLDivElement | null = null;
   private callbacks: DashboardCallbacks | null = null;
   private panels: DashboardPanel[] = [];
@@ -78,13 +83,34 @@ export class DashboardOverlay {
   private data: DashboardData | null = null;
   private instruments: DeckInstruments | null = null;
 
+  private expandButton: HTMLButtonElement | null = null;
+  private expanded = false;
+  private focusFrom = 0;
+  private focusStart = 0;
+
+  /** Match the 240 ms command-panel transition when framing the 3D projection. */
+  focusAmount(reducedMotion: boolean): number {
+    const target = Number(this.expanded || this.activeTab === 'ship');
+    if (reducedMotion) return target;
+    const t = Math.min(1, (performance.now() - this.focusStart) / 240);
+    return target + (this.focusFrom - target) * (1 - t) ** 3;
+  }
+
   get isOpen(): boolean {
     return this.root !== null;
+  }
+  get guideHost(): HTMLElement | null {
+    return this.root;
   }
 
   /** The tab now showing (for the game and tests). */
   get activeTab(): DashboardTabId | null {
     return this.panels[this.active]?.id ?? null;
+  }
+
+  get isAtmosphereOpen(): boolean {
+    const panel = this.panels[this.active];
+    return panel instanceof ShipPanel && panel.isAtmosphereOpen;
   }
 
   open(
@@ -107,6 +133,7 @@ export class DashboardOverlay {
         data,
         (id) => this.callbacks?.onRoomSelected(id),
         (command) => this.callbacks?.onPowerCommand(command),
+        this.environment,
       ),
       new TacticalPanel(data, (engagement) =>
         this.leave((c) =>
@@ -138,7 +165,10 @@ export class DashboardOverlay {
       tabBar.appendChild(button);
       return button;
     });
-    header.appendChild(tabBar);
+    const leaveDeck = el('button', 'leave-deck', 'Return to bridge');
+    leaveDeck.type = 'button';
+    leaveDeck.addEventListener('click', () => this.requestClose());
+    header.append(tabBar, leaveDeck);
 
     // --- Left: live status ---
     const status = el('div', 'holo left');
@@ -148,7 +178,22 @@ export class DashboardOverlay {
 
     // --- Right: the command panel, one tab at a time ---
     const command = el('div', 'holo right');
-    for (const panel of this.panels) command.appendChild(panel.element);
+    this.expandButton = el('button', 'command-size', 'Expand');
+    this.expandButton.type = 'button';
+    this.expandButton.setAttribute('aria-expanded', 'false');
+    this.expandButton.addEventListener('click', () => this.setExpanded(!this.expanded));
+    const body = el('div', 'command-body');
+    for (const panel of this.panels) body.appendChild(panel.element);
+    command.append(this.expandButton, body);
+    // Clicking the instrument surface opens it. Controls keep their original first click.
+    body.addEventListener('click', (event) => {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest('button, input, select, textarea, label, a, .item')
+      ) {
+        this.setExpanded(true);
+      }
+    });
 
     this.footer = el('div', 'footer');
     this.instruments = new DeckInstruments(data.vessel);
@@ -183,6 +228,9 @@ export class DashboardOverlay {
     this.root = null;
     this.callbacks = null;
     this.panels = [];
+    this.expandButton = null;
+    this.expanded = false;
+    this.focusFrom = 0;
     this.tabs = [];
     this.journeyBody = null;
     this.systemsBody = null;
@@ -192,7 +240,15 @@ export class DashboardOverlay {
 
   private showTab(index: number): void {
     if (!this.callbacks) return;
-    this.active = wrapIndex(index, this.panels.length);
+    const next = wrapIndex(index, this.panels.length);
+    const ship = this.panels[next]?.id === 'ship';
+    if (ship !== (this.activeTab === 'ship')) {
+      this.focusFrom = this.focusAmount(false);
+      this.focusStart = performance.now();
+    }
+    this.active = next;
+    this.root?.classList.toggle('ship-console-active', ship);
+    if (this.expandButton) this.expandButton.hidden = ship;
     this.panels.forEach((panel, i) => {
       panel.element.hidden = i !== this.active;
       this.tabs[i]?.classList.toggle('active', i === this.active);
@@ -200,6 +256,7 @@ export class DashboardOverlay {
     });
     const panel = this.panels[this.active];
     this.root?.classList.toggle('logbook-active', panel?.id === 'logbook');
+    if (panel) this.expandButton?.setAttribute('aria-controls', panel.element.id);
     this.instruments?.setActive(panel?.id === 'logbook');
     // Only the ship tab lights a compartment on the hologram.
     if (panel?.id !== 'ship') this.callbacks.onRoomSelected(null);
@@ -212,6 +269,19 @@ export class DashboardOverlay {
     const callbacks = this.callbacks;
     this.close();
     if (callbacks) action(callbacks);
+  }
+
+  private setExpanded(expanded: boolean): void {
+    if (!this.root || this.activeTab === 'ship' || expanded === this.expanded) return;
+    this.focusFrom = this.focusAmount(false);
+    this.focusStart = performance.now();
+    this.expanded = expanded;
+    this.root.classList.toggle('command-expanded', expanded);
+    if (this.expandButton) {
+      this.expandButton.textContent = expanded ? 'Restore' : 'Expand';
+      this.expandButton.setAttribute('aria-expanded', String(expanded));
+    }
+    this.renderFooter();
   }
 
   private requestClose(): void {
@@ -227,7 +297,7 @@ export class DashboardOverlay {
   private renderFooter(): void {
     const panel = this.panels[this.active];
     if (this.footer && panel)
-      this.footer.textContent = `1-${this.panels.length} tabs · ${panel.hint} · Esc close`;
+      this.footer.textContent = `1-${this.panels.length} tabs · ${panel.hint} · Esc ${this.expanded && this.activeTab !== 'ship' ? 'restore' : 'close'}`;
   }
 
   private row(row: DashboardRow): HTMLDivElement {
@@ -239,6 +309,15 @@ export class DashboardOverlay {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     // Writing must keep letters, numbers, arrows and Enter in the editor.
     const target = event.target;
+    if (event.code === 'Escape' && this.expanded && this.activeTab !== 'ship') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) {
+        this.setExpanded(false);
+        this.expandButton?.focus();
+      }
+      return;
+    }
     if (
       target instanceof HTMLElement &&
       target.closest('input, textarea, select, [contenteditable="true"]')
@@ -251,12 +330,11 @@ export class DashboardOverlay {
       return;
     }
     if (
-      this.activeTab === 'logbook' &&
       target instanceof HTMLButtonElement &&
       (event.code === 'Enter' || event.code === 'Space')
     ) {
       event.stopPropagation();
-      return; // The focused archive button keeps its native keyboard action.
+      return; // Use the focused button, including the sizing control and the tab bar.
     }
     // A held key repeats: the E that opened the dashboard must not close it.
     if (event.repeat) return;

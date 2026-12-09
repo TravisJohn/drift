@@ -8,6 +8,7 @@ import type { BridgeThemeId } from '../config/interiorThemes';
 
 export interface PauseMenuCallbacks {
   onResume(): void;
+  onFirstWatch?(): void;
   readonly bridgeStudy?: {
     readonly theme: BridgeThemeId;
     onChange(theme: BridgeThemeId): void;
@@ -38,6 +39,9 @@ export class PauseMenu {
 
     this.root = document.createElement('div');
     this.root.id = 'pause';
+    this.root.setAttribute('role', 'dialog');
+    this.root.setAttribute('aria-modal', 'true');
+    this.root.setAttribute('aria-label', 'Paused');
 
     const panel = document.createElement('div');
     panel.className = 'panel';
@@ -105,9 +109,23 @@ export class PauseMenu {
     resume.addEventListener('click', () => this.requestResume());
     panel.appendChild(resume);
 
+    if (callbacks.onFirstWatch) {
+      const tour = document.createElement('button');
+      tour.type = 'button';
+      tour.className = 'replay-first-watch';
+      tour.textContent = 'Replay First Watch tour';
+      tour.addEventListener('click', () => {
+        this.close();
+        callbacks.onResume();
+        callbacks.onFirstWatch?.();
+      });
+      panel.append(tour);
+    }
+
     this.root.appendChild(panel);
     parent.appendChild(this.root);
     document.addEventListener('keydown', this.onKeyDown);
+    resume.focus();
   }
 
   /** Tear down without notifying (dispose path). Safe when closed. */
@@ -125,6 +143,19 @@ export class PauseMenu {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    event.stopPropagation();
+    if (event.code === 'Tab' && this.root) {
+      const controls = Array.from(this.root.querySelectorAll<HTMLButtonElement>('button'));
+      const first = controls[0],
+        last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
     if (event.code === 'Escape') {
       event.preventDefault();
       this.requestResume();

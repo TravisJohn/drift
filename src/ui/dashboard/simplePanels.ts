@@ -15,6 +15,9 @@ import type {
 } from '../dashboardModel';
 import { type DashboardPanel, el, heading, wrapIndex } from './panel';
 import { companionColor, companionName } from '../../player/companionPatrol';
+import type { ShipAtmosphere } from '../../state/shipAtmosphere';
+import type { OnboardRadio } from '../../audio/onboardRadio';
+import { AtmospherePanel, habitatPages, type HabitatPage } from './atmospherePanel';
 
 /** A selectable list: the shared behaviour of the three tabs below. */
 abstract class ListPanel<T> implements DashboardPanel {
@@ -118,7 +121,7 @@ export type PowerCommand = 'start' | 'automatic' | 'voice';
 export class ShipPanel extends ListPanel<DashboardRoom> {
   readonly id = 'ship';
   readonly label = 'Ship';
-  readonly hint = '↑↓ compartment';
+  get hint(): string { return this.page === 'rooms' ? '↑↓ compartment' : 'Tab controls'; }
   private readonly detail: HTMLDivElement;
   private readonly powerStatus = el('div', 'power-status');
   private readonly automatic = el('button', '', 'Auto · 2 min');
@@ -127,11 +130,16 @@ export class ShipPanel extends ListPanel<DashboardRoom> {
   private readonly companionStatus = el('div', 'power-status');
   private readonly companionList = el('ul', 'companion-list');
   private companions: readonly number[] | null = null;
+  private atmospherePanel: AtmospherePanel | null = null;
+  private page: 'rooms' | 'engineering' | HabitatPage = 'rooms';
+
+  get isAtmosphereOpen(): boolean { return this.page !== 'rooms' && this.page !== 'engineering'; }
 
   constructor(
     data: DashboardData,
-    private readonly onRoomSelected: (roomId: string) => void,
+    private readonly onRoomSelected: (roomId: string | null) => void,
     onPowerCommand: (command: PowerCommand) => void,
+    environment?: { atmosphere: ShipAtmosphere; radio: OnboardRadio },
   ) {
     super('ship', 'Compartments');
     this.detail = el('div', 'detail');
@@ -146,8 +154,51 @@ export class ShipPanel extends ListPanel<DashboardRoom> {
       button.addEventListener('click', () => onPowerCommand(command));
       controls.append(button);
     }
-    this.element.append(heading('Cabin power'), this.powerStatus, controls);
-    this.element.prepend(heading('Companions'), this.companionStatus, this.companionList);
+    const rooms = el('section', 'ship-rooms');
+    rooms.append(el('h2', '', 'Compartments'), this.list, this.detail);
+    const engineering = el('section', 'ship-engineering');
+    engineering.append(el('h2', '', 'Engineering'), heading('Cabin power'), this.powerStatus, controls,
+      heading('Companions'), this.companionStatus, this.companionList);
+    const index = el('nav', 'ship-index');
+    index.setAttribute('aria-label', 'Ship controls');
+    const work = el('div', 'ship-work');
+    work.id = 'ship-work';
+    work.append(rooms, engineering);
+    if (environment) {
+      this.atmospherePanel = new AtmospherePanel(environment.atmosphere, environment.radio, this.onRoomSelected);
+      work.append(this.atmospherePanel.element);
+    }
+
+    const selectPage = (page: typeof this.page) => {
+      this.page = page;
+      rooms.hidden = page !== 'rooms';
+      engineering.hidden = page !== 'engineering';
+      if (this.atmospherePanel) {
+        this.atmospherePanel.element.hidden = !this.isAtmosphereOpen;
+        if (page !== 'rooms' && page !== 'engineering') this.atmospherePanel.showPage(page);
+      }
+      for (const node of index.querySelectorAll('button'))
+        node.setAttribute('aria-pressed', String(node.dataset.page === page));
+      this.show();
+      work.scrollTop = 0;
+    };
+    const addButton = (page: typeof this.page, label: string) => {
+      const node = el('button', '', label);
+      node.type = 'button';
+      node.dataset.page = page;
+      node.setAttribute('aria-controls', work.id);
+      node.addEventListener('click', () => selectPage(page));
+      index.append(node);
+    };
+    index.append(el('span', 'ship-index-label', 'Vessel'));
+    addButton('rooms', 'Compartments');
+    addButton('engineering', 'Engineering');
+    if (environment) {
+      index.append(el('span', 'ship-index-label', 'Habitat'));
+      for (const id of Object.keys(habitatPages) as HabitatPage[]) addButton(id, habitatPages[id]);
+    }
+    this.element.replaceChildren(index, work);
+    selectPage('rooms');
     this.update(data);
   }
 
@@ -181,7 +232,18 @@ export class ShipPanel extends ListPanel<DashboardRoom> {
     this.renderList('No compartments.');
   }
 
+  override move(step: number): void {
+    if (this.page === 'rooms') super.move(step);
+  }
+  override show(): void {
+    if (this.page === 'rooms') super.show();
+    else this.onRoomSelected(this.page === 'lighting' ? this.atmospherePanel?.selectedRoom ?? null : null);
+  }
   activate(): void {}
+
+  dispose(): void {
+    this.atmospherePanel?.dispose();
+  }
 
   /** Clicking a compartment only selects it. */
   protected override onClickItem(): void {}
@@ -192,7 +254,9 @@ export class ShipPanel extends ListPanel<DashboardRoom> {
   }
 
   protected renderItem(room: DashboardRoom): HTMLElement {
-    return el('div', 'room', room.name);
+    const button = el('button', 'room', room.name);
+    button.type = 'button';
+    return button;
   }
 }
 

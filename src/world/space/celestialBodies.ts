@@ -283,6 +283,20 @@ export class CelestialBodies {
     }
   }
 
+  /** Title artwork only; the actual journey is restored by apply() on entry. */
+  showOpening(): void {
+    for (const [id, body] of this.byId) {
+      body.group.visible = id === 'aurelia';
+      if (id !== 'aurelia') continue;
+      body.group.position.set(-140, 60, 70);
+      body.group.scale.setScalar(1.5);
+      if (body.ring) {
+        body.ring.uniforms.uBodyCenter.value.copy(body.group.position);
+        body.ring.uniforms.uBodyRadius.value = body.radius * 1.5;
+      }
+    }
+  }
+
   dispose(): void {
     disposeObject3D(this.group);
   }

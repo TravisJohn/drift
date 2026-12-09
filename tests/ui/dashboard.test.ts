@@ -100,7 +100,8 @@ describe('buildDashboardData: navigation (set course from the dashboard)', () =>
 
   it('shows travel times as this run will take them (cruise scale applied)', () => {
     const nav = buildDashboardData(input({ cruiseScale: 0.5 })).navigation;
-    expect(nav.destinations.find((d) => d.id === 'aurelia')?.etaSeconds).toBe(55);
+    // 45 s cruise + the recorded 10.194 s warp preamble + 5 s approach, rounded.
+    expect(nav.destinations.find((d) => d.id === 'aurelia')?.etaSeconds).toBe(60);
   });
 
   it('underway: the course is locked and the ship moves along the route', () => {
@@ -215,6 +216,25 @@ describe('DashboardOverlay', () => {
 
   afterEach(() => {
     overlay.close();
+  });
+
+  it('expands the chart, keeps the selected route during refresh, and restores before closing', () => {
+    const toggle = document.querySelector<HTMLButtonElement>('.command-size')!;
+    document.querySelector<HTMLElement>('.deck-processes')?.click();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    visible()
+      .querySelector('[data-id="cinder"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    overlay.update(buildDashboardData(input()));
+    expect(visible().querySelector('.engage')?.textContent).toContain('Cinder');
+    expect(callbacks.onSetCourse).not.toHaveBeenCalled();
+    press('Escape');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(overlay.isOpen).toBe(true);
+    expect(document.activeElement).toBe(toggle);
+    press('Escape');
+    expect(callbacks.onClose).toHaveBeenCalledOnce();
   });
 
   it('shows the vessel, live readouts and the six tabs', () => {

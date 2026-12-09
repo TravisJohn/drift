@@ -27,6 +27,12 @@ export class NavigationPanel implements DashboardPanel {
     this.nav = data.navigation;
     this.element = el('section', 'tab-panel navigation');
     this.chart = el('div', 'chart-frame');
+    this.chart.addEventListener('click', (event) => {
+      if (!this.nav.canSetCourse || !(event.target instanceof Element)) return;
+      const id = event.target.closest('[data-id]')?.getAttribute('data-id');
+      const index = this.nav.destinations.findIndex((place) => place.id === id);
+      if (index >= 0) this.choose(index);
+    });
     this.status = el('div', 'nav-status');
     this.list = el('div', 'destinations');
     this.engage = el('button', 'engage');
@@ -41,6 +47,9 @@ export class NavigationPanel implements DashboardPanel {
   }
 
   update(data: DashboardData): void {
+    // Live telemetry refreshes several times a second. Keep a still chart's
+    // hit targets mounted between pointer-down and click (and across double-clicks).
+    if (JSON.stringify(data.navigation) === JSON.stringify(this.nav)) return;
     const chosenId = this.chosenId();
     this.nav = data.navigation;
     const index = this.nav.destinations.findIndex((d) => d.id === chosenId);

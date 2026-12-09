@@ -1,65 +1,83 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/random';
 
-/** Streaks travel aft along the ship, so every window sees the same flow. */
+/** Soft ribbons flow aft in ship space, including through the side windows. */
 export class WarpTrails {
-  readonly lines: THREE.LineSegments<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
 
   constructor() {
     const random = mulberry32(261120);
-    const positions = [];
-    const tips = [];
-    const colors = [];
-    for (let i = 0; i < 820; i++) {
+    const geometry = new THREE.InstancedBufferGeometry();
+    // x runs from tail to head, y across the ribbon.
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3),
+    );
+    geometry.setIndex([0, 1, 2, 0, 2, 3]);
+    const seeds = [];
+    const profiles = [];
+    for (let i = 0; i < 1040; i++) {
       const angle = random() * Math.PI * 2;
-      const radius = 28 + 200 * random();
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius;
-      const z = random() * 800;
-      const color = new THREE.Color().setHSL(0.53 + 0.14 * random(), 0.5, 0.62 + 0.24 * random());
-      const length = 10 + random() * 37;
-      positions.push(x, y, z, x, y, z);
-      tips.push(0, length);
-      colors.push(color.r, color.g, color.b, color.r, color.g, color.b);
+      const radius = 17 + 211 * random();
+      seeds.push(Math.cos(angle) * radius, Math.sin(angle) * radius, 800 * random());
+      profiles.push(16 + 54 * random(), 0.12 + 0.38 * random() ** 2, random());
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('aTip', new THREE.Float32BufferAttribute(tips, 1));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(seeds), 3));
+    geometry.setAttribute(
+      'aProfile',
+      new THREE.InstancedBufferAttribute(new Float32Array(profiles), 3),
+    );
     const material = new THREE.ShaderMaterial({
-      vertexColors: true,
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      side: THREE.DoubleSide,
+      forceSinglePass: true,
       uniforms: { uDistance: { value: 0 }, uDrive: { value: 0 } },
       vertexShader: `
         uniform float uDistance, uDrive;
-        attribute float aTip;
+        attribute vec3 aSeed, aProfile;
+        varying vec2 vRibbon;
         varying vec3 vLight;
         void main() {
-          float z = mod(position.z + uDistance, 800.0) - 400.0;
-          float fade = 1.0 - smoothstep(335.0, 400.0, abs(z));
-          vLight = color * mix(0.04, 1.85, step(1.0, aTip)) * uDrive * fade;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy, z + aTip * uDrive, 1.0);
+          float z = mod(aSeed.z + uDistance, 800.0) - 400.0;
+          float fade = 1.0 - smoothstep(315.0, 400.0, abs(z));
+          vec3 tail = (modelViewMatrix * vec4(aSeed.xy, z, 1.0)).xyz;
+          vec3 flow = mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0);
+          vec3 p = tail + flow * (position.x * aProfile.x * uDrive * uDrive);
+          vec2 tangent = flow.xy * (-tail.z) + tail.xy * flow.z;
+          vec2 normal = vec2(-tangent.y, tangent.x) / max(length(tangent), 0.001);
+          // A slim tail, a wider luminous head. Perspective supplies the foreshortening.
+          p.xy += normal * position.y * aProfile.y * mix(0.34, 1.0, position.x);
+          vRibbon = position.xy;
+          vec3 tint = mix(vec3(0.26, 0.55, 1.0), vec3(0.85, 0.94, 1.0), aProfile.z);
+          vLight = tint * (0.65 + 1.8 * aProfile.z) * uDrive * fade;
+          gl_Position = projectionMatrix * vec4(p, 1.0);
         }`,
       fragmentShader: `
+        varying vec2 vRibbon;
         varying vec3 vLight;
-        void main() { gl_FragColor = vec4(vLight, 1.0); }`,
+        void main() {
+          float ridge = exp(-3.2 * vRibbon.y * vRibbon.y);
+          float head = smoothstep(0.0, 0.82, vRibbon.x) * (1.0 - smoothstep(0.90, 1.0, vRibbon.x));
+          gl_FragColor = vec4(vLight * ridge * head, 1.0);
+        }`,
     });
-    this.lines = new THREE.LineSegments(geometry, material);
-    this.lines.frustumCulled = false;
-    this.lines.visible = false;
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
   }
 
   update(dt: number, drive: number): void {
-    this.lines.visible = drive > 0;
-    const uniforms = this.lines.material.uniforms;
+    this.mesh.visible = drive > 0;
+    const uniforms = this.mesh.material.uniforms;
     uniforms.uDrive!.value = drive;
-    uniforms.uDistance!.value = (uniforms.uDistance!.value + dt * drive * 230) % 800;
+    uniforms.uDistance!.value =
+      (uniforms.uDistance!.value + dt * drive * (130 + 230 * drive)) % 800;
   }
 
   dispose(): void {
-    this.lines.geometry.dispose();
-    this.lines.material.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
   }
 }

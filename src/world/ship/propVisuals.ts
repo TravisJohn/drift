@@ -14,6 +14,7 @@ import type { Vec3 } from '../../physics/vec3';
 import type { InteriorTheme } from '../../config/interiorThemes';
 import { retroInstrumentTexture } from '../../rendering/retroInstruments';
 import { buildBoxesGeometry } from './boxesGeometry';
+import { buildBridgeConsole } from './bridgeConsole';
 
 /** A material whose emissive intensity breathes over time. */
 export interface GlowPulse {
@@ -30,6 +31,14 @@ export interface PropVisual {
   readonly pulses: readonly GlowPulse[];
   /** Theme-specific maps, owned by this prop rather than the shared classic cache. */
   readonly textures?: readonly THREE.Texture[];
+  /** Shader-only instrument animation; driven by the existing ship loop. */
+  update?(
+    this: void,
+    elapsed: number,
+    roomLevel: number,
+    reducedMotion: boolean,
+    consoleGlow?: number,
+  ): void;
 }
 
 const CRYO_GLOW = 0x7fd4e8;
@@ -105,6 +114,7 @@ function buildConsole(
   instrument?: BridgeInstrument,
   theme?: InteriorTheme,
 ): PropVisual {
+  if (theme && instrument) return buildBridgeConsole(size, phase, instrument, theme);
   const group = new THREE.Group();
   const { x: sx, y: sy, z: sz } = size;
 

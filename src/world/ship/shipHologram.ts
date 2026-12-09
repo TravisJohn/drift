@@ -80,7 +80,7 @@ export class ShipHologram {
   private readonly spin = new THREE.Group();
   private readonly content = new THREE.Group();
   private readonly exterior: THREE.Group;
-  private readonly exteriorLines = new Set<THREE.LineBasicMaterial>();
+  private readonly exteriorLines = new Map<THREE.LineBasicMaterial, number>();
   private readonly rooms = new Map<string, RoomParts>();
   private readonly marker: THREE.Mesh;
   private readonly centre: Vec3;
@@ -92,7 +92,8 @@ export class ShipHologram {
     this.exterior.traverse((object) => {
       if (!(object instanceof THREE.LineSegments)) return;
       const material: unknown = object.material;
-      if (material instanceof THREE.LineBasicMaterial) this.exteriorLines.add(material);
+      if (material instanceof THREE.LineBasicMaterial)
+        this.exteriorLines.set(material, material.opacity);
     });
     this.exterior.position.set(-this.centre.x, 0, -this.centre.z);
     const bounds = new THREE.Box3().setFromObject(this.exterior);
@@ -147,17 +148,27 @@ export class ShipHologram {
   }
 
   /** Fit beside the active panel in the existing camera, including after resize. */
-  frameInDashboard(camera: THREE.PerspectiveCamera, archive: boolean, width: number): void {
-    this.group.visible = !(archive && width <= 1100);
+  frameInDashboard(
+    camera: THREE.PerspectiveCamera,
+    archive: boolean,
+    width: number,
+    focus = 0,
+    shipConsole = false,
+  ): void {
+    this.group.visible = !(archive && width <= 1100 && focus === 0);
     const distance = 1.05;
     const halfHeight = distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const halfWidth = halfHeight * camera.aspect;
+    const above = width <= 700 || (width <= 1100 && archive);
+    const side = width <= 1100 ? -0.63 : shipConsole ? -0.42 : -0.35;
+    const x = THREE.MathUtils.lerp(archive ? -0.3 : 0, above ? 0 : side, focus);
     this.group.position
-      .set((archive ? -0.3 : 0) * halfWidth, 0, -distance)
+      .set(x * halfWidth, above ? 0.56 * focus * halfHeight : 0, -distance)
       .applyQuaternion(camera.quaternion)
       .add(camera.position);
     this.group.scale.setScalar(
-      Math.min(halfHeight * 0.48, halfWidth * (archive ? 0.27 : 0.18)) / this.radius,
+      (Math.min(halfHeight * 0.48, halfWidth * (archive ? 0.27 : 0.18)) * (1 - 0.38 * focus)) /
+        this.radius,
     );
     this.group.rotation.set(0.65, 0, 0);
   }
@@ -196,7 +207,7 @@ export class ShipHologram {
     this.spin.rotation.y = 0.45 + time * SPIN_RATE;
     const flicker = 0.9 + 0.1 * Math.sin(time * 11.3) * Math.sin(time * 2.1);
     for (const parts of this.rooms.values()) parts.lines.opacity = flicker;
-    for (const material of this.exteriorLines) material.opacity = flicker * 0.72;
+    for (const [material, opacity] of this.exteriorLines) material.opacity = flicker * opacity;
     this.marker.scale.setScalar(1 + 0.3 * Math.sin(time * 4));
   }
 

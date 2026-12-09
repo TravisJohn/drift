@@ -44,7 +44,9 @@ import {
   type Rock,
   type Shot,
 } from './combatTypes';
-import type { CombatView } from './combatView';
+import type { CombatView, PilotState } from './combatView';
+import { drawAimReticle } from './aimReticle';
+import { rockContour as physicalRockContour } from './rockCollision';
 import { drawHoloMap } from './holoMap';
 import { drawRaiderModel, RAIDER_HALF_SPAN } from './raiderModel';
 import asteroidUrl from './scenery/asteroid-relief.webp';
@@ -164,7 +166,6 @@ export class CockpitRenderer implements CombatView {
   private readonly nebula = new Image();
   private readonly planet = new Image();
   private readonly asteroid = new Image();
-  private readonly rockContours = new WeakMap<readonly number[], (readonly [number, number])[]>();
 
   constructor(
     protected readonly ctx: CanvasRenderingContext2D,
@@ -209,6 +210,11 @@ export class CockpitRenderer implements CombatView {
     return FORWARD + screenBearing(pointer.x, this.frame);
   }
 
+  pointerForAim(view: CombatSnapshot): Vec2 {
+    const at = this.aimRingAt(view);
+    return vec2(at.x, at.y);
+  }
+
   react(events: readonly CombatEvent[]): void {
     for (const e of events) {
       if (e.type === 'raiderDestroyed')
@@ -220,7 +226,7 @@ export class CockpitRenderer implements CombatView {
     }
   }
 
-  draw(view: CombatSnapshot, dt: number): void {
+  draw(view: CombatSnapshot, dt: number, pilot?: PilotState): void {
     this.time += dt;
     this.flash = Math.max(0, this.flash - dt);
     const p = view.player;
@@ -249,7 +255,7 @@ export class CockpitRenderer implements CombatView {
     this.drawIncoming(view);
     c.restore();
 
-    this.drawReticle(view);
+    this.drawReticle(view, pilot?.reticleScale ?? 1.25);
     this.drawForeground(view, drift);
     if (this.flash > 0) {
       const a = this.flash / HIT_FLASH;
@@ -472,7 +478,8 @@ export class CockpitRenderer implements CombatView {
     c.translate(at.x, at.y);
     c.rotate(angle);
     c.scale(size, size);
-    const pts = this.rockContour(outline);
+    // Hazard silhouettes match the simulation; background debris stays dimmer.
+    const pts = physicalRockContour(outline).map(({ x, y }) => [x, y] as const);
     if (this.asteroid.complete && this.asteroid.naturalWidth > 0) {
       this.path(pts, null);
       c.clip();
@@ -483,30 +490,6 @@ export class CockpitRenderer implements CombatView {
       this.path(pts, '#3c4149');
     }
     c.restore();
-  }
-
-  /** Keep the sim's corners and cut small chips into the straight edges between them. */
-  private rockContour(outline: readonly number[]): (readonly [number, number])[] {
-    const cached = this.rockContours.get(outline);
-    if (cached) return cached;
-    const corners = outline.map((radius, i) => {
-      const angle = (i * Math.PI * 2) / outline.length;
-      return [Math.cos(angle) * radius, Math.sin(angle) * radius] as const;
-    });
-    const random = mulberry32(Math.floor((outline[0] ?? 1) * 1e8));
-    const contour: (readonly [number, number])[] = [];
-    corners.forEach(([x, y], i) => {
-      const next = corners[(i + 1) % corners.length];
-      if (!next) return;
-      contour.push([x, y]);
-      for (let j = 0; j < 4; j++) {
-        const t = (j + 0.3 + random() * 0.4) / 4;
-        const chip = 1 - random() * 0.037;
-        contour.push([(x + (next[0] - x) * t) * chip, (y + (next[1] - y) * t) * chip]);
-      }
-    });
-    this.rockContours.set(outline, contour);
-    return contour;
   }
 
   private drawRockSurface(material: number, angle: number, opacity: number): void {
@@ -742,7 +725,7 @@ export class CockpitRenderer implements CombatView {
     c.restore();
   }
 
-  private drawReticle(view: CombatSnapshot): void {
+  private drawReticle(view: CombatSnapshot, reticleScale: number): void {
     const c = this.ctx;
     const { cx: x, cy: y } = this.frame;
     const p = view.player;
@@ -752,7 +735,7 @@ export class CockpitRenderer implements CombatView {
     this.line(x + 2, y, x + 6, y, '#c1efea88');
     this.line(x, y - 6, x, y - 2, '#c1efea88');
     this.line(x, y + 2, x, y + 6, '#c1efea88');
-    this.drawAimRing(view);
+    this.drawAimRing(view, reticleScale);
     // Side ladder ticks.
     for (const side of [-1, 1]) {
       for (let i = -2; i <= 2; i++) {
@@ -784,7 +767,7 @@ export class CockpitRenderer implements CombatView {
     // Target readout under the centre.
     const locked = view.lock.progress >= 1;
     const target = view.raiders.find((e) => e.id === view.lock.targetId && !e.dead);
-    c.font = '600 10px ui-monospace, Consolas, monospace';
+    c.font = '600 13px ui-monospace, Consolas, monospace';
     c.textAlign = 'center';
     c.fillStyle = locked ? '#ffc39a' : '#c6e9ef';
     if (target) {
@@ -817,31 +800,9 @@ export class CockpitRenderer implements CombatView {
    * point outside the view (aimed by the tactical view, say) it waits at
    * the view's edge, dimmed.
    */
-  private drawAimRing(view: CombatSnapshot): void {
-    const c = this.ctx;
-    const p = view.player;
-    const { x, y, inView } = this.aimRingAt(view);
-    const locked = view.lock.progress >= 1;
-    const r = 27;
-    c.globalAlpha = inView ? 1 : 0.4;
-    c.strokeStyle = p.overheated ? '#ff7955aa' : locked ? '#ffae7a' : '#a6d2d0aa';
-    c.lineWidth = 1;
-    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-      c.beginPath();
-      c.arc(x, y, r, a + 0.22, a + 1.1);
-      c.stroke();
-    }
-    // Lock progress fills the ring.
-    if (view.lock.progress > 0) {
-      c.lineWidth = 2;
-      c.strokeStyle = locked ? '#ffae7a' : '#a6d2d0cc';
-      c.beginPath();
-      c.arc(x, y, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * view.lock.progress);
-      c.stroke();
-    }
-    c.fillStyle = '#c1efea';
-    c.fillRect(x - 1, y - 1, 2, 2);
-    c.globalAlpha = 1;
+  private drawAimRing(view: CombatSnapshot, scale: number): void {
+    const at = this.aimRingAt(view);
+    drawAimReticle(this.ctx, at, view.lock.progress, scale, at.inView);
   }
 
   /** An arrow round the view's edge toward something out of sight. */

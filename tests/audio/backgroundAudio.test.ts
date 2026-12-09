@@ -81,12 +81,14 @@ describe('inactive page audio', () => {
       combatSounds = voices(),
       salvageSounds = voices();
     const audio = { setSuspended: vi.fn() };
+    const radio = { visibility: vi.fn(), setDucked: vi.fn() };
     const powerCountdown = { update: vi.fn() },
       warpIntercom = { pause: vi.fn(), resume: vi.fn() };
     const game = Object.assign(Object.create(Game.prototype) as { applyPageVisibility(): void }, {
       appState,
       playerMode: { mode: 'atTerminal' },
       audio,
+      radio,
       intercom,
       hum,
       warningBeep,
@@ -94,6 +96,7 @@ describe('inactive page audio', () => {
       salvageSounds,
       powerCountdown,
       warpIntercom,
+      firstWatch: { suspend: vi.fn() },
       releaseControls: vi.fn(),
     });
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
@@ -104,13 +107,16 @@ describe('inactive page audio', () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     game.applyPageVisibility();
     expect(audio.setSuspended).toHaveBeenLastCalledWith(true);
+    expect(radio.visibility).toHaveBeenLastCalledWith(true);
     for (const voice of [intercom, hum, warningBeep, combatSounds, salvageSounds])
       expect(voice.suspend).toHaveBeenCalledOnce();
     expect(powerCountdown.update).toHaveBeenCalledWith(null);
     expect(warpIntercom.pause).toHaveBeenCalledOnce();
+    expect(game.firstWatch.suspend).toHaveBeenCalledOnce();
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     game.applyPageVisibility();
     expect(audio.setSuspended).toHaveBeenLastCalledWith(false);
+    expect(radio.visibility).toHaveBeenLastCalledWith(false);
     expect(intercom.resume).toHaveBeenCalledOnce();
     expect(hum.resume).toHaveBeenCalledOnce();
     expect(appState.isPlaying).toBe(true);

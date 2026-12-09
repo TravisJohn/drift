@@ -1,5 +1,5 @@
 /**
- * starLook - what a star looks like: its size, colour and twinkle, and the
+ * starLook - what a star looks like: its size and colour, and the
  * shader that draws it as a soft round point of light.
  *
  * The generators are pure (seeded random in, typed arrays out) so the look
@@ -10,12 +10,10 @@ import * as THREE from 'three';
 
 /** Per-star render attributes, index-aligned with the positions array. */
 export interface StarAttributes {
-  /** World-space diameter of each star's glow. */
+  /** World-space diameter of each star. */
   readonly sizes: Float32Array;
   /** Linear RGB triplets; bright stars exceed 1 so bloom picks them up. */
   readonly colors: Float32Array;
-  /** 0..1 per star: desynchronises the twinkle. */
-  readonly phases: Float32Array;
 }
 
 /**
@@ -56,69 +54,65 @@ export function createStarAttributes(
   }
   const sizes = new Float32Array(count);
   const colors = new Float32Array(count * 3);
-  const phases = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     // random^6 keeps most values near 0: few big stars, many small.
     const magnitude = Math.pow(random(), 6);
     sizes[i] = minSize + (maxSize - minSize) * magnitude;
     const [r, g, b] = pickTint(random());
-    // The biggest stars are also the brightest (up to ~2.2x, into bloom).
-    const brightness = 0.35 + 1.9 * magnitude + 0.3 * random();
+    // Only the rare brightest cores approach white.
+    const brightness = 0.045 + 0.09 * random() + 0.98 * magnitude * magnitude;
     colors[i * 3] = r * brightness;
     colors[i * 3 + 1] = g * brightness;
     colors[i * 3 + 2] = b * brightness;
-    phases[i] = random();
   }
-  return { sizes, colors, phases };
+  return { sizes, colors };
 }
 
 const VERTEX = /* glsl */ `
-  uniform float uTime;
   uniform float uProjectionScale;
   attribute float aSize;
   attribute vec3 aColor;
-  attribute float aPhase;
   varying vec3 vColor;
-  varying float vAlpha;
+  varying float vSigma;
 
   void main() {
-    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_Position = projectionMatrix * mvPosition;
-
-    // True perspective size in pixels for a glow of world diameter aSize.
-    float pixels = aSize * uProjectionScale / max(-mvPosition.z, 1.0);
-    // A star too small to draw fades out instead of shrinking below a few
-    // pixels, where it would shimmer as the camera turns.
-    const float MIN_PIXELS = 3.0;
-    float fade = clamp(pixels / MIN_PIXELS, 0.0, 1.0);
-    gl_PointSize = max(pixels, MIN_PIXELS);
-
-    float twinkle = 0.84 + 0.16 * sin(uTime * (0.5 + aPhase * 1.6) + aPhase * 60.0);
-    vAlpha = twinkle * fade * fade;
-    vColor = aColor;
+    #ifdef DISTANT_SKY
+      // Remove camera translation and draw at the far plane behind local geometry.
+      vec3 viewPosition = mat3(viewMatrix) * position;
+      gl_Position = projectionMatrix * vec4(viewPosition, 1.0);
+      gl_Position.z = gl_Position.w;
+    #else
+      vec3 viewPosition = (modelViewMatrix * vec4(position, 1.0)).xyz;
+      gl_Position = projectionMatrix * vec4(viewPosition, 1.0);
+    #endif
+    float diameter = aSize * uProjectionScale / max(1.0, -viewPosition.z);
+    float sigma = clamp(diameter * 0.23, 0.20, 0.92);
+    // Broaden the footprint of subpixel stars while conserving their light.
+    float variance = sigma * sigma;
+    vSigma = sqrt(variance + 0.18);
+    gl_PointSize = ceil(6.0 * vSigma);
+    vColor = aColor * variance / (variance + 0.18);
   }
 `;
 
 const FRAGMENT = /* glsl */ `
+  uniform float uOpacity;
   varying vec3 vColor;
-  varying float vAlpha;
+  varying float vSigma;
 
   void main() {
-    // 0 at the centre of the point, 1 at its edge.
-    float d = length(gl_PointCoord - 0.5) * 2.0;
-    float core = smoothstep(0.32, 0.0, d);
-    float halo = pow(max(0.0, 1.0 - d), 2.6);
-    float alpha = (core + halo * 0.55) * vAlpha;
-    gl_FragColor = vec4(vColor, alpha);
+    vec2 offset = (gl_PointCoord - 0.5) * ceil(6.0 * vSigma);
+    float core = exp(-0.5 * dot(offset, offset) / (vSigma * vSigma));
+    gl_FragColor = vec4(vColor, core * uOpacity);
   }
 `;
 
-/** A Points material that draws each star as a soft, round, tinted glow. */
-export function createStarMaterial(): THREE.ShaderMaterial {
+/** Local particles use perspective. Distant stars follow only camera rotation. */
+export function createStarMaterial(layer: 'distant' | 'local'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    defines: layer === 'distant' ? { DISTANT_SKY: 1 } : {},
     uniforms: {
-      uTime: { value: 0 },
-      // Pixels per world unit at distance 1; set from the viewport.
+      uOpacity: { value: 1 },
       uProjectionScale: { value: 500 },
     },
     vertexShader: VERTEX,
@@ -138,7 +132,6 @@ export function createStarGeometry(
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('aSize', new THREE.BufferAttribute(attributes.sizes, 1));
   geometry.setAttribute('aColor', new THREE.BufferAttribute(attributes.colors, 3));
-  geometry.setAttribute('aPhase', new THREE.BufferAttribute(attributes.phases, 1));
   return geometry;
 }
 

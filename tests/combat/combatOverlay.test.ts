@@ -35,6 +35,13 @@ describe('CombatOverlay', () => {
     for (let i = 0; i < Math.round(seconds / DT); i++) overlay.update(DT);
   };
   const text = (): string => document.getElementById('combat')?.textContent ?? '';
+  const playFree = (): void => {
+    const button = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('#combat .actions button'),
+    ).find((b) => b.textContent?.endsWith('Play with free cursor'));
+    expect(button).toBeDefined();
+    button!.click();
+  };
 
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => fakeContext());
@@ -46,6 +53,7 @@ describe('CombatOverlay', () => {
       resultsDelay: 0.2,
     });
     overlay.open('rookie', { onEnd });
+    playFree();
   });
 
   afterEach(() => {
@@ -135,7 +143,7 @@ describe('CombatOverlay', () => {
 
   const moveMouse = (x: number, y: number): void => {
     const canvas = document.querySelector('#combat canvas') as HTMLCanvasElement;
-    canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y }));
+    canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: x, clientY: y, bubbles: true }));
   };
 
   it('in the tactical view the mouse swings the guns toward the pointer, even behind the ship', () => {
@@ -217,7 +225,7 @@ describe('CombatOverlay', () => {
     expect(text()).toContain('Hold the aim on one');
   });
 
-  it('Esc pauses the fight (time stands still) and Esc resumes it', () => {
+  it('Esc pauses the fight; only an explicit play action resumes it', () => {
     press('Escape');
     expect(overlay.isPaused).toBe(true);
     expect(text()).toContain('Paused');
@@ -225,6 +233,8 @@ describe('CombatOverlay', () => {
     steps(1);
     expect(overlay.snapshot?.time).toBe(t);
     press('Escape');
+    expect(overlay.isPaused).toBe(true);
+    playFree();
     expect(overlay.isPaused).toBe(false);
     steps(0.5);
     expect(overlay.snapshot?.time).toBeGreaterThan(t);
@@ -237,10 +247,11 @@ describe('CombatOverlay', () => {
     expect(onEnd).toHaveBeenCalledWith('retreated', expect.any(Number));
   });
 
-  it('losing focus does not pause (focus can flicker away by itself), but lets go of held keys', () => {
+  it('losing focus pauses and releases held keys until explicitly resumed', () => {
     key('keydown', 'Space'); // fire held, never released here
     window.dispatchEvent(new Event('blur'));
-    expect(overlay.isPaused).toBe(false);
+    expect(overlay.isPaused).toBe(true);
+    playFree();
     played = [];
     steps(1);
     // Space was let go on blur, so the cannons stay quiet.
@@ -266,6 +277,7 @@ describe('CombatOverlay', () => {
     press('Enter');
     expect(overlay.snapshot?.phase).toBe('fighting');
     expect(overlay.snapshot?.player.hull).toBe(gameConfig.combat.defence.hullMax);
+    playFree();
 
     const again = overlay.snapshot?.player as { shield: number; hull: number };
     again.shield = 0;

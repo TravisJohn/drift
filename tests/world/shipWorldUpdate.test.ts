@@ -4,7 +4,12 @@ import { buildShip } from '../../src/world/ship/shipBuilder';
 import { shipLayout } from '../../src/content/shipLayout';
 import { DroneController } from '../../src/player/droneController';
 import { sideGeometry } from '../../src/world/ship/layoutGeometry';
-import { cabinLightLevel, CabinPowerCycle } from '../../src/world/ship/cabinLighting';
+import {
+  cabinLightLevel,
+  CabinPowerCycle,
+  COUNTDOWN_SECONDS,
+} from '../../src/world/ship/cabinLighting';
+import { shipVoice } from '../../src/content/shipVoice';
 
 /** Collect every emissive mesh material under the ship group. */
 function emissiveIntensities(group: THREE.Group): number[] {
@@ -55,14 +60,15 @@ describe('ShipWorld animation (M6)', () => {
       sample.advance(time);
       expect(sample.level).toBeCloseTo(cabinLightLevel(time));
     }
-    power.advance(113);
+    power.advance(120 - COUNTDOWN_SECONDS);
     expect(power.voiceOffset).toBe(0);
-    power.advance(6);
-    expect(power.voiceOffset).toBe(6);
+    power.advance(COUNTDOWN_SECONDS);
+    expect(power.voiceOffset).toBe(COUNTDOWN_SECONDS);
+    expect(power.level).toBe(1);
     power.voice = false;
     expect(power.voiceOffset).toBeNull();
     power.voice = true;
-    power.advance(1);
+    power.advance(shipVoice.cooldown.duration - COUNTDOWN_SECONDS);
     expect(power.voiceOffset).toBeNull();
   });
 
@@ -75,15 +81,15 @@ describe('ShipWorld animation (M6)', () => {
     power.advance(2);
     power.startNow();
     expect(power.voiceOffset).toBe(2);
-    power.advance(10);
+    power.advance(COUNTDOWN_SECONDS + 4 - 2);
     expect(power.level).toBeCloseTo(0.045);
     power.advance(24);
     expect(power.snapshot.status).toBe('Full lighting');
     power.setAutomatic(true);
-    power.advance(113);
+    power.advance(120 - COUNTDOWN_SECONDS);
     expect(power.voiceOffset).toBe(0);
     power.setAutomatic(false);
-    power.advance(11);
+    power.advance(COUNTDOWN_SECONDS + 4);
     expect(power.level).toBeCloseTo(0.045);
     power.advance(120);
     expect(power.snapshot.status).toBe('Full lighting');

@@ -30,6 +30,19 @@ function makeAttached(options?: InputOptions) {
 }
 
 describe('InputManager movement axes', () => {
+  it('explicit release clears held keys, interaction edges and pending look', () => {
+    const input = makeAttached();
+    window.dispatchEvent(key('keydown', 'KeyW'));
+    window.dispatchEvent(key('keydown', 'KeyE'));
+    window.dispatchEvent(button('mousedown', 2));
+    window.dispatchEvent(mouse(20, 10));
+    input.release();
+    expect(input.sample()).toEqual({ moveX: 0, moveY: 0, moveZ: 0 });
+    expect(input.consumePress('KeyE')).toBe(false);
+    expect(input.consumeLookDelta()).toEqual({ dx: 0, dy: 0 });
+    expect(input.isLooking).toBe(false);
+    input.detach();
+  });
   it('maps WASD to the movement axes', () => {
     const input = makeAttached();
     window.dispatchEvent(key('keydown', 'KeyW'));

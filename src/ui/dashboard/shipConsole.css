@@ -1,0 +1,399 @@
+/* Command deck mast and working surface. The archive has its own instrument playback. */
+#dashboard .header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 7px 10px;
+}
+#dashboard .header .title {
+  grid-column: 1 / -1;
+}
+#dashboard .header .tabs {
+  min-width: 0;
+}
+#dashboard .leave-deck {
+  padding: 0 14px;
+  border: 1px solid #76adc16b;
+  border-top: 2px solid #b6eaff;
+  background: #102739eb;
+  color: #e2f5ff;
+  font:
+    12px Consolas,
+    monospace;
+  cursor: pointer;
+}
+#dashboard .leave-deck:hover {
+  background: #22445b;
+}
+#dashboard:not(.logbook-active) .deck-processes,
+#dashboard:not(.logbook-active) .deck-processing-rail {
+  display: none;
+}
+#dashboard:not(.logbook-active) .header {
+  left: 2vw;
+  right: 2vw;
+}
+
+#dashboard.ship-console-active .deck-instruments,
+#dashboard.ship-console-active .command-size {
+  display: none;
+}
+#dashboard.ship-console-active .holo.left {
+  width: 35vw;
+}
+#dashboard.ship-console-active .holo.right {
+  left: auto;
+  right: 2vw;
+  top: 15vh;
+  bottom: 6vh;
+  width: min(58vw, 1040px);
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: 780px;
+  transform: none;
+  scale: 1;
+  padding: 0;
+  overflow: visible;
+  border: 1px solid #76bad073;
+  border-top: 2px solid #a2dcea;
+  background: linear-gradient(118deg, #142c3bed, #071a29f2 68%);
+  box-shadow:
+    0 8px 42px #00111b52,
+    inset 0 0 30px #2d88b20e;
+}
+#dashboard.ship-console-active .holo.right::before,
+#dashboard.ship-console-active .holo.right::after {
+  display: none;
+}
+#dashboard.ship-console-active .command-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: visible;
+}
+#dashboard .ship:not([hidden]) {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(118px, 10vw, 174px) minmax(0, 1fr);
+}
+#dashboard .ship [hidden] {
+  display: none !important;
+}
+#dashboard .ship-index {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: clamp(14px, 2vw, 30px) 8px;
+  background: #05142191;
+  border-right: 1px solid #6eaabe40;
+}
+#dashboard .ship-index-label {
+  color: #86a9b6;
+  padding: 0 8px 5px;
+  font:
+    10px Consolas,
+    monospace;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+#dashboard .ship-index button + .ship-index-label {
+  margin-top: 20px;
+}
+#dashboard .ship-index button,
+#dashboard .ship .room {
+  text-align: left;
+  cursor: pointer;
+  font:
+    13px/1.35 Consolas,
+    monospace;
+  color: #bbd9e4;
+  padding: 10px 9px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+#dashboard .ship-index button:hover,
+#dashboard .ship .room:hover {
+  background: #20404f;
+}
+#dashboard .ship-index button[aria-pressed='true'] {
+  color: #ffe0a4;
+  background: #35403d;
+  border-color: #b8a36f64;
+  box-shadow: inset 2px 0 #e7bc70;
+}
+#dashboard .ship-work {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(16px, 2.3vw, 40px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#dashboard .ship-work h2 {
+  margin: 0 0 clamp(12px, 2.4vh, 24px);
+  padding-bottom: 12px;
+  border-bottom: 1px solid #6798ab5c;
+  color: #e2f3f6;
+  text-transform: none;
+  text-shadow: none;
+  letter-spacing: -0.015em;
+  font:
+    500 clamp(23px, 2.05vw, 36px)/1.15 'Segoe UI',
+    sans-serif;
+}
+#dashboard .ship-work h3 {
+  font-size: 11px;
+  color: #aed0dd;
+}
+#dashboard .ship-rooms .list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#dashboard .ship .room {
+  margin: 0;
+  border-color: #53758280;
+  background: #112d3b;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}
+#dashboard .ship .room.selected {
+  color: #daf2ff;
+  border-color: #8bd9ed;
+  box-shadow: inset 2px 0 #93d9e5;
+}
+#dashboard .ship .detail {
+  margin-top: 12px;
+  font:
+    13px/1.55 Consolas,
+    monospace;
+  color: #c3dce3;
+}
+#dashboard .ship-work .atmosphere-section,
+#dashboard .ship-work .atmosphere-radio {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+}
+#dashboard .ship-work .atmosphere-zones {
+  margin: 0 0 12px;
+}
+#dashboard .ship-work .atmosphere-slider {
+  margin: 8px 0;
+}
+#dashboard .ship-work .atmosphere-slider input {
+  display: block;
+  margin-top: 3px;
+}
+#dashboard .ship-work .atmosphere-note {
+  margin: 6px 0;
+}
+#dashboard .ship-work .radio-spectrum {
+  position: static;
+  width: min(230px, 100%);
+  margin: 10px 0;
+}
+#dashboard .ship-work .radio-transport {
+  flex-wrap: wrap;
+}
+#dashboard .ship-work .radio-queue ol,
+#dashboard .ship .companion-list {
+  max-height: 6rem;
+  overflow: auto;
+}
+#dashboard .ship-work .atmosphere-actions {
+  border-top: 1px solid #527d8d70;
+  padding-top: 12px;
+}
+#dashboard .ship-engineering .power-status {
+  font-size: 13px;
+}
+#dashboard .ship-engineering .power-controls {
+  flex-wrap: wrap;
+}
+#dashboard.ship-console-active .first-watch.tour-at-dashboard {
+  width: min(27vw, 320px);
+}
+
+@media (max-width: 1000px) {
+  #dashboard.ship-console-active .holo.right {
+    width: 66vw;
+  }
+  #dashboard.ship-console-active .holo.left {
+    display: none;
+  }
+  #dashboard.ship-console-active .first-watch.tour-at-dashboard {
+    width: calc(100vw - 24px);
+  }
+  .on-first-watch #dashboard.ship-console-active .holo.right {
+    top: calc(var(--first-watch-height, 55px) + 99px);
+    bottom: 4vh;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 760px) {
+  #dashboard .header {
+    gap: 4px;
+  }
+  #dashboard .leave-deck {
+    font-size: 11px;
+    padding: 0 8px;
+  }
+  #dashboard.ship-console-active .holo.right {
+    top: 22vh;
+    left: 3vw;
+    right: 3vw;
+    bottom: 5vh;
+    width: auto;
+  }
+  #dashboard .ship:not([hidden]) {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  #dashboard .ship-index {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 6px;
+    gap: 3px;
+    border-right: 0;
+    border-bottom: 1px solid #6eaabe40;
+  }
+  #dashboard .ship-index-label {
+    display: none;
+  }
+  #dashboard .ship-index button {
+    padding: 6px 3px;
+    text-align: center;
+    font-size: 12px;
+  }
+  #dashboard .ship-work {
+    padding: 12px 15px;
+  }
+  #dashboard .ship-work h2 {
+    margin-bottom: 10px;
+    padding-bottom: 7px;
+    font-size: 23px;
+  }
+  #dashboard .ship-work .atmosphere-mixer {
+    gap: 8px;
+  }
+}
+@media (max-height: 600px) and (min-width: 761px) {
+  #dashboard.ship-console-active .holo.right {
+    top: 19vh;
+    bottom: 3vh;
+  }
+  #dashboard .ship-work,
+  #dashboard .ship-index {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  #dashboard .ship-index button {
+    padding-block: 6px;
+  }
+  #dashboard .ship-work h2 {
+    font-size: 22px;
+    margin-bottom: 9px;
+  }
+}
+@media (max-width: 700px) {
+  #dashboard .header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  #dashboard .header .title {
+    grid-column: 1;
+    justify-self: start;
+  }
+  #dashboard .header .leave-deck {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 4px 9px;
+  }
+  #dashboard .header .tabs {
+    grid-column: 1 / -1;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+    overflow: visible;
+  }
+  #dashboard .header .tab {
+    padding: 5px 2px;
+    font-size: 10px;
+  }
+  #dashboard .header .key {
+    display: none;
+  }
+}
+#dashboard .light-zone-picker {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.72fr) 1fr;
+  gap: clamp(12px, 2vw, 28px);
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  align-items: center;
+  border: 1px solid #46708380;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 15px, #7bb9cb0c 15px 16px),
+    repeating-linear-gradient(90deg, transparent 0 15px, #7bb9cb0c 15px 16px), #0c2434;
+}
+#dashboard .light-deck-plan {
+  position: relative;
+  width: 100%;
+  max-width: 180px;
+  aspect-ratio: 30/19;
+  justify-self: center;
+}
+#dashboard .light-deck-plan .plan-room {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0;
+  border-radius: 0;
+  border: 1px solid #557783;
+  background: #183340;
+}
+#dashboard .light-deck-plan .plan-room.lit {
+  background: #9b8456;
+  border-color: #e9cc89;
+  box-shadow: inset 0 0 12px #f2cf7f40;
+}
+#dashboard .light-deck-plan button:hover {
+  border-color: #ffffeb;
+  background: #477283;
+}
+#dashboard .light-zone-picker h3 {
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+}
+#dashboard .light-zone-picker .atmosphere-zones {
+  margin: 0;
+}
+#dashboard.ship-console-active .holo.right {
+  max-height: 580px;
+}
+#dashboard .ship-work .atmosphere-slider {
+  margin: 13px 0;
+}
+@media (max-width: 760px), (max-height: 650px) {
+  #dashboard .light-zone-picker {
+    display: block;
+    border: 0;
+    padding: 0;
+    margin: 0 0 8px;
+    background: none;
+  }
+  #dashboard .light-deck-plan,
+  #dashboard .light-zone-picker h3 {
+    display: none;
+  }
+  #dashboard .ship-work .atmosphere-slider {
+    margin: 7px 0;
+  }
+}

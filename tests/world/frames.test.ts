@@ -49,7 +49,7 @@ describe('sideOpenings (where a wall is not wall)', () => {
   });
 
   it('finds the bridge viewport, and sees a door from both rooms it joins', () => {
-    expect(sideOpenings(shipLayout, room('bridge'), 'north')).toEqual([{ start: -3, end: 3 }]);
+    expect(sideOpenings(shipLayout, room('bridge'), 'north')).toEqual([{ start: -4.7, end: 4.7 }]);
     expect(sideOpenings(shipLayout, room('bridge'), 'south')).toHaveLength(1);
     expect(sideOpenings(shipLayout, room('corridor'), 'north')).toHaveLength(1);
   });

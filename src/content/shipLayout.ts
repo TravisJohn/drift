@@ -101,8 +101,10 @@ export const shipLayout: ShipLayout = {
   ],
 
   windows: [
-    // The bridge viewport - the widest window on the ship.
-    { roomId: 'bridge', side: 'north', center: 0, width: 6 },
+    // The bow and both bridge wings share a sill, with solid posts at the corners.
+    { roomId: 'bridge', side: 'north', center: 0, width: 9.4 },
+    { roomId: 'bridge', side: 'west', center: -13, width: 5.4 },
+    { roomId: 'bridge', side: 'east', center: -13, width: 5.4 },
     { roomId: 'lab', side: 'west', center: -5, width: 3 },
     { roomId: 'cargo', side: 'east', center: -5, width: 3 },
     { roomId: 'cryo', side: 'west', center: 3, width: 3 },
@@ -124,14 +126,14 @@ export const shipLayout: ShipLayout = {
     {
       roomId: 'bridge',
       kind: 'console',
-      instrument: 'power',
+      instrument: 'comms',
       center: vec3(-3.4, 0.5, -14.8),
       size: vec3(1.6, 1, 0.6),
     },
     {
       roomId: 'bridge',
       kind: 'console',
-      instrument: 'comms',
+      instrument: 'power',
       center: vec3(3.4, 0.5, -14.8),
       size: vec3(1.6, 1, 0.6),
     },

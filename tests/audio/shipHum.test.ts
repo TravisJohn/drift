@@ -6,11 +6,25 @@ import { flashLevel } from '../../src/rendering/pulse';
 const settings: ShipHumSettings = gameConfig.audio.shipHum;
 
 describe('humMix (how the ship sounds at a given moment)', () => {
+  it('mixes the habitat sound layers independently', () => {
+    const full = humMix({ engine: 1, nearEngine: 0.5 }, settings);
+    const mixed = humMix(
+      { engine: 1, nearEngine: 0.5, electricalGain: 0, airGain: 0.25, rumbleGain: 0.5 },
+      settings,
+    );
+    expect(mixed.electrical).toBe(0);
+    expect(mixed.air).toBeCloseTo(full.air * 0.25);
+    expect(mixed.rumble).toBeCloseTo(full.rumble * 0.5);
+    expect(mixed.driveGain).toBeCloseTo(full.driveGain * 0.5);
+  });
   it('rumbles harder as the engines work up to cruise', () => {
     const docked = humMix({ engine: 0, nearEngine: 0.5 }, settings);
     const cruising = humMix({ engine: 1, nearEngine: 0.5 }, settings);
     expect(cruising.electrical).toBeGreaterThan(docked.electrical);
     expect(cruising.rumble).toBeGreaterThan(docked.rumble * 2);
+    expect(docked.driveGain).toBe(0);
+    expect(cruising.driveGain).toBeGreaterThan(0);
+    expect(cruising.driveHz).toBeGreaterThan(docked.driveHz);
     expect(cruising.airCutoffHz).toBeGreaterThan(docked.airCutoffHz);
   });
 
@@ -37,7 +51,7 @@ describe('humMix (how the ship sounds at a given moment)', () => {
 
   it('is silent when switched off in the config', () => {
     const off = humMix({ engine: 1, nearEngine: 1 }, { ...settings, enabled: false });
-    expect(off.electrical + off.air + off.rumble).toBe(0);
+    expect(off.electrical + off.air + off.rumble + off.driveGain).toBe(0);
   });
 
   it('is silent while the drone is aboard Vesper', () => {

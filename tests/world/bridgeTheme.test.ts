@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { shipLayout } from '../../src/content/shipLayout';
+import { pointInsideBox } from '../../src/physics/colliders';
 import { WARM_RETRO, initialBridgeTheme, parseBridgeTheme } from '../../src/config/interiorThemes';
 import { generatePanelTextureData } from '../../src/rendering/panelTextures';
 import { retroInstrumentPixels } from '../../src/rendering/retroInstruments';
@@ -47,6 +48,17 @@ describe('Warm Retro bridge and hallway study', () => {
     expect(warm.colliders).toEqual(classic.colliders);
     expect(warm.sealedColliders).toEqual(classic.sealedColliders);
     expect(warm.spawn).toEqual(classic.spawn);
+  });
+
+  it('seals the port, forward and starboard bridge openings during travel', () => {
+    for (const point of [
+      { x: -5, y: 1.7, z: -13 },
+      { x: 0, y: 1.7, z: -16 },
+      { x: 5, y: 1.7, z: -13 },
+    ]) {
+      expect(warm.colliders.some((box) => pointInsideBox(point, box))).toBe(false);
+      expect(warm.sealedColliders.some((box) => pointInsideBox(point, box))).toBe(true);
+    }
   });
 
   it('partitions exactly the original structural faces without duplicate walls', () => {
@@ -162,9 +174,11 @@ describe('Warm Retro bridge and hallway study', () => {
     const maps = new Set<THREE.Texture>();
     ship.group.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
-      const map = (obj.material as THREE.MeshStandardMaterial).emissiveMap;
+      if (!(obj.material instanceof THREE.ShaderMaterial) || obj.name !== 'console:screen') return;
+      const map: unknown = obj.material.uniforms.uArtwork?.value;
+      if (!(map instanceof THREE.Texture)) return;
       const image = map?.image as { width?: number } | undefined;
-      if (map && image?.width === 256) maps.add(map);
+      if (image?.width === 768) maps.add(map as THREE.Texture);
     });
     expect(maps.size).toBe(3);
     const spies = [...maps].map((map) => vi.spyOn(map, 'dispose'));

@@ -53,6 +53,7 @@ import { CinematicCamera } from './travel/cinematicCamera';
 import type { CameraPose } from './player/followCamera';
 import { PuzzleRegistry } from './learning/puzzleRegistry';
 import { VisualLearningLab } from './learning/visualLearningLab';
+import { DbtLab } from './learning/dbtLab';
 import { TravellerLog } from './state/travellerLog';
 import { learningStationPose } from './world/ship/learningStation';
 import { PuzzleOverlay } from './ui/puzzleOverlay';
@@ -60,6 +61,9 @@ import { NarrativeDirector } from './narrative/narrativeDirector';
 import { AudioManager } from './audio/audioManager';
 import { IntercomEffect } from './audio/intercomEffect';
 import { ShipHum } from './audio/shipHum';
+import { ShipAtmosphere } from './state/shipAtmosphere';
+import { OnboardRadio } from './audio/onboardRadio';
+import { RadioPlayer } from './ui/radioPlayer';
 import { WarningBeep } from './audio/warningBeep';
 import { WarningBeat } from './player/warningBeat';
 import { chooseView } from './rendering/viewMode';
@@ -68,6 +72,10 @@ import { connectArt } from './art/surfaceArt';
 import type { RoomSpec } from './content/shipLayout';
 import { AppState } from './state/appState';
 import { TitleScreen } from './ui/titleScreen';
+import { openingPose } from './travel/openingCamera';
+import { FirstWatchTour, type TourContext } from './ui/firstWatchTour';
+import { FirstWatchBeacon } from './world/ship/firstWatchBeacon';
+import type { FirstWatchObservation } from './state/firstWatch';
 import { PauseMenu } from './ui/pauseMenu';
 import { DashboardOverlay, type DashboardTabId } from './ui/dashboardOverlay';
 import { CombatOverlay, type CombatOutcome } from './ui/combatOverlay';
@@ -109,6 +117,8 @@ export class Game {
       new URLSearchParams(window.location.search).has('logbook'));
   private readonly learningStudy =
     import.meta.env.DEV && new URLSearchParams(window.location.search).has('learning');
+  private readonly dbtStudy =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).has('dbt');
   private readonly logbookStudy =
     import.meta.env.DEV && new URLSearchParams(window.location.search).has('logbook');
   private bridgeTheme: BridgeThemeId = initialBridgeTheme(
@@ -124,6 +134,9 @@ export class Game {
   private readonly pipeline: RenderPipeline;
   private readonly environment: InteriorEnvironment;
   private readonly resolution: AdaptiveResolution;
+  // The hallway comparison uses one drawing pixel per CSS pixel at every frame.
+  private readonly sharpHallway =
+    new URLSearchParams(window.location.search).get('hallway') === 'sharp';
   private readonly gpuName: string;
   private showPerf = false;
   /** True once the player has dragged the view: they know how, hide the hint. */
@@ -176,11 +189,30 @@ export class Game {
   // --- M7: app flow and the fps probe ---
   private readonly appState = new AppState();
   private readonly titleScreen = new TitleScreen();
+  private openingSeconds = 0;
+  private readonly firstWatch = new FirstWatchTour(
+    undefined,
+    () => this.returnGuideFocus(),
+    () => this.releaseControls(),
+    () => {
+      this.powerCountdown.update(null);
+      this.hud.setSubtitle(this.warpIntercom.subtitle);
+    },
+  );
+  private readonly firstWatchBeacon: FirstWatchBeacon;
   private readonly pauseMenu = new PauseMenu();
 
   // --- Ship dashboard: bridge holo-table, forward view, ship hologram ---
   private readonly travellerLog = new TravellerLog();
-  private readonly dashboard = new DashboardOverlay(this.travellerLog);
+  private readonly atmosphere = new ShipAtmosphere();
+  private readonly radio = new OnboardRadio();
+  private readonly radioPlayer = new RadioPlayer(this.radio);
+  private readonly radioAbort = new AbortController();
+  private atmosphereUnsubscribe: (() => void) | null = null;
+  private readonly dashboard = new DashboardOverlay(this.travellerLog, {
+    atmosphere: this.atmosphere,
+    radio: this.radio,
+  });
   // --- Tactical combat: a 2D fight on the hologram (src/combat) ---
   private readonly combatSounds = new CombatSounds();
   private readonly combat = new CombatOverlay({ audio: this.combatSounds });
@@ -225,8 +257,10 @@ export class Game {
   };
 
   private applyPageVisibility(): void {
+    this.radio.visibility(document.hidden);
     this.audio.setSuspended(document.hidden);
     if (document.hidden) {
+      this.firstWatch.suspend();
       this.intercom.suspend();
       this.hum.suspend();
       this.warningBeep.suspend();
@@ -234,6 +268,7 @@ export class Game {
       this.salvageSounds.suspend();
       this.powerCountdown.update(null);
       this.warpIntercom.pause();
+      this.radio.setDucked(false);
       this.releaseControls();
     } else {
       this.travelTickMs = performance.now();
@@ -264,13 +299,15 @@ export class Game {
     this.gpuName = this.readGpuName();
     this.resolution = new AdaptiveResolution({
       ...gameConfig.rendering.adaptive,
-      maxScale: gameConfig.rendering.maxPixelRatio,
+      minScale: this.sharpHallway ? 1 : gameConfig.rendering.adaptive.minScale,
+      maxScale: this.sharpHallway ? 1 : gameConfig.rendering.maxPixelRatio,
     });
     this.renderer.setPixelRatio(this.resolution.calibrate(this.sharpestPixelRatio()));
     this.renderer.setClearColor(0x05060a);
     // Layered render (D2): we clear manually - space first, interior on top.
     this.renderer.autoClear = false;
     container.appendChild(this.renderer.domElement);
+    this.renderer.domElement.tabIndex = -1;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
@@ -280,6 +317,21 @@ export class Game {
 
     this.ship = buildShip(shipLayout, this.bridgeTheme); // throws on invalid layout content
     this.scene.add(this.ship.group);
+    const applyAtmosphere = (): void => {
+      const s = this.atmosphere.settings;
+      this.radio.configure(s.music, s.background);
+      this.warpIntercom.setLevel(s.announcements);
+      this.powerCountdown.setLevel(s.announcements);
+      if (this.firstWatch.isActive) this.updateFirstWatch();
+      document.documentElement.style.setProperty(
+        '--console-glow',
+        String(0.25 + 0.75 * s.consoleGlow),
+      );
+    };
+    this.atmosphereUnsubscribe = this.atmosphere.subscribe(applyAtmosphere);
+    applyAtmosphere();
+    this.radio.visibility(document.hidden);
+    void this.radio.load(this.radioAbort.signal);
     // Author-supplied wall/floor/ceiling art, if any, replaces the generated look.
     void connectArt((surface, art) => {
       this.surfaceArt.set(surface, art);
@@ -366,6 +418,7 @@ export class Game {
 
     // --- M5: the lab terminal, pluggable puzzles and the ship AI ---
     this.puzzles.register(new VisualLearningLab());
+    this.puzzles.register(new DbtLab());
 
     const terminalProp = shipLayout.props.find((p) => p.id === 'terminal-lab');
     if (!terminalProp) {
@@ -375,8 +428,8 @@ export class Game {
       id: 'terminal-lab',
       position: terminalProp.center,
       radius: gameConfig.interaction.terminalRadius,
-      promptText: '[E] Visual Learning Lab - learn or try an activity',
-      onInteract: () => this.openTerminal('terminal-lab'),
+      promptText: '[E] Learning Lab - practise dbt',
+      onInteract: () => this.openTerminal('terminal-lab', 'dbt-lab'),
     });
 
     // --- The ship dashboard: a holo-table on the bridge ---
@@ -407,6 +460,8 @@ export class Game {
     };
     this.hologram.setPlacement(this.hologramAtTable);
     this.scene.add(this.hologram.group);
+    this.firstWatchBeacon = new FirstWatchBeacon(tableProp.center);
+    this.scene.add(this.firstWatchBeacon.group);
     this.interactables.push({
       id: 'dashboard',
       position: tableProp.center,
@@ -418,13 +473,17 @@ export class Game {
     this.events.on('player:modeChanged', () => this.updateHint());
 
     // The ship AI reacts to the journey; the director decides what it says.
-    this.events.on('app:started', () => this.narrative.trigger('started'));
+    this.events.on('app:started', () => {
+      if (!this.firstWatch.isActive) this.narrative.trigger('started');
+    });
     this.events.on('travel:departed', ({ destinationId }) => {
       this.travellerLog.recordDeparture(
         getLocation(this.shipState.locationId).name,
         getLocation(destinationId).name,
       );
       this.narrative.trigger('departed');
+      this.firstWatch.interrupt();
+      this.powerCountdown.update(null);
       this.warpIntercom.play('departed');
     });
     this.events.on('ship:phaseChanged', ({ to }) => {
@@ -433,7 +492,9 @@ export class Game {
     this.events.on('travel:arrived', ({ destinationId }) => {
       this.travellerLog.recordArrival(getLocation(destinationId).name);
       this.narrative.trigger('arrived');
-      this.warpIntercom.play('arrived');
+      this.firstWatch.interrupt();
+      this.powerCountdown.update(null);
+      this.warpIntercom.play('arrived', destinationId);
       // Vesper's distress beacon: point the player at the away mission.
       if (destinationId === VESPER_LOCATION_ID) this.narrative.trigger('vesperBeacon');
     });
@@ -451,13 +512,9 @@ export class Game {
       if (to === 'departing') {
         this.audio.playOnce('sfx_depart');
         this.audio.playLoop('amb_engine_cruise');
-        this.audio.stopLoop('music_roaming');
-        this.audio.playLoop('music_cruise');
       } else if (to === 'docked') {
         this.audio.playOnce('sfx_arrive');
         this.audio.stopLoop('amb_engine_cruise');
-        this.audio.stopLoop('music_cruise');
-        this.audio.playLoop('music_roaming');
       }
     });
     this.events.on('terminal:opened', () => this.audio.playOnce('sfx_terminal'));
@@ -480,24 +537,32 @@ export class Game {
     this.updateHint();
   }
 
-  /** Boot to the title screen; the loop renders the dim ship behind it. */
-  start(): void {
-    this.titleScreen.show({
-      onBegin: () => this.beginSession(),
-      dockedAt: this.progress.canContinue ? getLocation(this.shipState.locationId).name : undefined,
-      notice:
-        graphicsNotice(this.gpuName) ??
-        (this.bridgeStudy
-          ? 'Interior study: press Esc to compare Classic and Warm Retro. Visit the Visual Learning Lab through the first left hallway door.'
-          : null),
-    });
+  /** Boot to the live exterior opening without advancing the saved journey. */
+  start(entry?: 'guided' | 'free'): void {
+    if (!entry)
+      this.titleScreen.show({
+        onBegin: () => this.beginSession(),
+        onFirstWatch: () => this.beginSession(true),
+        previewFirstTime: new URLSearchParams(window.location.search).has('firstwatch'),
+        dockedAt: this.progress.canContinue
+          ? getLocation(this.shipState.locationId).name
+          : undefined,
+        notice:
+          graphicsNotice(this.gpuName) ??
+          (this.bridgeStudy
+            ? 'Interior study: press Esc to compare Classic and Warm Retro. Visit the Visual Learning Lab through the first left hallway door.'
+            : null),
+      });
     this.spaceScene.prepare(this.renderer);
+    if (entry) this.beginSession(entry === 'guided');
+    else this.spaceScene.showOpening();
     this.calibrateResolution();
     this.loop.start();
   }
 
   /** The Begin click: a real user gesture, so it may unlock audio. */
-  private beginSession(): void {
+  private beginSession(guided = false): void {
+    this.spaceScene.restoreJourney(this.travelView);
     this.audio.unlock();
     this.intercom.resume();
     this.hum.resume();
@@ -506,17 +571,36 @@ export class Game {
     this.appState.start();
     this.travellerLog.ensurePreface(getLocation(this.shipState.locationId).name);
     this.progress.dock(this.shipState.locationId);
+    if (guided) this.startFirstWatch();
     this.events.emit('app:started');
-    if (this.learningStudy) this.openTerminal('terminal-lab');
-    else if (this.logbookStudy) this.openDashboard('logbook');
+    if (!guided && this.dbtStudy) this.openTerminal('dashboard', 'dbt-lab');
+    else if (!guided && this.learningStudy) this.openTerminal('terminal-lab');
+    else if (!guided && this.logbookStudy) this.openDashboard('logbook');
+    else if (
+      !guided &&
+      import.meta.env.DEV &&
+      new URLSearchParams(location.search).get('deck') === 'ship'
+    )
+      this.openDashboard('ship');
     // Dev shortcut while the climb is built (A1): `?ascent` drops straight
     // into the Hadal ascent so its feel can be tuned without the journey.
-    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ascent')) {
+    if (
+      !guided &&
+      import.meta.env.DEV &&
+      new URLSearchParams(window.location.search).has('ascent')
+    ) {
       this.startAscent();
     }
   }
 
   dispose(): void {
+    this.firstWatch.close();
+    this.firstWatchBeacon.dispose();
+    this.atmosphereUnsubscribe?.();
+    this.radioAbort.abort();
+    this.radio.dispose();
+    this.radioPlayer.dispose();
+    document.documentElement.style.removeProperty('--console-glow');
     this.loop.stop();
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onPageVisibility);
@@ -533,8 +617,8 @@ export class Game {
     this.ascent.close();
     this.hologram.dispose();
     this.audio.dispose();
-    this.powerCountdown.update(null);
-    this.warpIntercom.pause();
+    this.powerCountdown.dispose();
+    this.warpIntercom.dispose();
     this.intercom.dispose();
     this.hum.dispose();
     this.warningBeep.dispose();
@@ -604,6 +688,12 @@ export class Game {
     // Title / pause: time stands still, but the ship keeps breathing and
     // audio fades keep moving so nothing pops when the player returns.
     if (!this.appState.isPlaying) {
+      this.firstWatch.suspend();
+      if (this.titleScreen.isOpen) {
+        const openingDt = this.reducedMotion.matches ? 0 : dt;
+        this.openingSeconds += openingDt;
+        this.spaceScene.update(openingDt, this.travelView);
+      }
       this.animateCabin(dt);
       this.audio.update(dt);
       this.input.consumeLookDelta();
@@ -624,6 +714,8 @@ export class Game {
     this.travelTickMs = now;
     for (const change of this.shipState.update(travelDt)) {
       this.events.emit('ship:phaseChanged', change);
+      if (change.from === 'departing')
+        this.warpIntercom.syncDeparture(gameConfig.travel.departDuration);
       if (change.to === 'docked' && change.destinationId) {
         this.progress.dock(this.shipState.locationId);
         this.events.emit('travel:arrived', { destinationId: change.destinationId });
@@ -631,14 +723,28 @@ export class Game {
         if (this.playerMode.mode === 'cinematic') this.exitCinematic();
       }
     }
+    if (this.shipState.phase === 'departing')
+      this.warpIntercom.syncDeparture(
+        this.shipState.phaseProgress * gameConfig.travel.departDuration,
+      );
     this.refreshStatus();
     this.updateTether(dt);
+    this.updateFirstWatch();
 
     // M5: the ship AI's subtitle (null = silence).
-    this.hud.setSubtitle(this.narrative.update(dt));
+    const narrativeSubtitle = this.narrative.update(dt);
+    this.hud.setSubtitle(
+      this.warpIntercom.subtitle ??
+        this.powerCountdown.subtitle ??
+        (this.firstWatch.isActive ? null : narrativeSubtitle),
+    );
 
     // M6: breathing glows, light waver, and the soundscape.
-    this.cabinPower.advance(dt);
+    if (!this.atmosphere.settings.steady)
+      this.cabinPower.advance(
+        dt,
+        this.cabinPower.voice && (this.warpIntercom.hasPriority || this.firstWatch.hasVoice),
+      );
     this.animateCabin(dt);
     this.companionTime += dt;
     this.companions.update(this.companionTime);
@@ -684,8 +790,11 @@ export class Game {
       this.enterCinematic();
     }
 
+    let tourLook = 0;
+    let tourMovement = 0;
     if (this.playerMode.isRoaming) {
       const look = this.input.consumeLookDelta();
+      tourLook = Math.hypot(look.dx, look.dy);
       this.followCamera.applyLook(look);
       if (!this.hasLooked && (look.dx !== 0 || look.dy !== 0)) {
         this.hasLooked = true;
@@ -693,6 +802,10 @@ export class Game {
       }
       const actions = this.input.sample();
       this.drone.update(dt, actions, this.followCamera.yaw, this.flightColliders);
+      if (actions.moveX || actions.moveY || actions.moveZ) {
+        const { position: p, prevPosition: prev } = this.drone.snapshot;
+        tourMovement = Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z);
+      }
 
       const focusChange = this.interaction.update(this.drone.snapshot.position, this.interactables);
       if (focusChange) {
@@ -712,6 +825,17 @@ export class Game {
       this.input.consumeLookDelta();
       this.drone.update(dt, IDLE_INPUT, this.followCamera.yaw, this.flightColliders);
     }
+    this.updateFirstWatch({
+      lookPixels: tourLook,
+      movedMetres: tourMovement,
+      deckOpen: this.dashboard.isOpen,
+      underway: this.shipState.phase !== 'docked',
+      atmosphereOpen: this.dashboard.isOpen && this.dashboard.isAtmosphereOpen,
+      logbookOpen: this.dashboard.isOpen && this.dashboard.activeTab === 'logbook',
+      learningOpen:
+        this.puzzleOverlay.activeModuleId === 'visual-pareto' ||
+        this.puzzleOverlay.activeModuleId === 'dbt-lab',
+    });
   }
 
   private get flightColliders() {
@@ -720,20 +844,36 @@ export class Game {
 
   private animateCabin(dt: number): void {
     this.elapsed += dt;
-    const level = this.cabinPower.level;
-    const hearCabin = this.appState.isPlaying && !this.playerMode.isAway;
+    const settings = this.atmosphere.settings;
+    const level = settings.steady ? 1 : this.cabinPower.level;
+    const hearCabin =
+      this.appState.isPlaying &&
+      !this.playerMode.isAway &&
+      !this.warpIntercom.isSpeaking &&
+      !this.firstWatch.hasVoice &&
+      !settings.steady &&
+      settings.announcements > 0;
     this.powerCountdown.update(hearCabin ? this.cabinPower.voiceOffset : null);
-    this.scene.environmentIntensity = gameConfig.rendering.environmentIntensity * level;
-    this.ship.update(this.elapsed, level);
+    this.radio.setDucked(
+      this.warpIntercom.isSpeaking || this.powerCountdown.isSpeaking || this.firstWatch.isSpeaking,
+    );
+    this.scene.environmentIntensity =
+      gameConfig.rendering.environmentIntensity *
+      level *
+      Math.max(0.08, settings.lights.whole.brightness);
+    this.ship.update(this.elapsed, level, this.reducedMotion.matches, settings);
     this.hologram.update(this.elapsed, this.reducedMotion.matches);
   }
 
   /** Freeze the simulation and show the pause menu (Esc, M7). */
   private openPause(): void {
+    this.firstWatch.suspend();
+    this.powerCountdown.update(null);
     this.warpIntercom.pause();
     this.appState.pause();
     this.events.emit('app:paused');
     this.pauseMenu.open({
+      onFirstWatch: () => this.startFirstWatch(),
       ...(this.bridgeStudy
         ? {
             bridgeStudy: {
@@ -747,8 +887,56 @@ export class Game {
         this.warpIntercom.resume();
         this.appState.resume();
         this.events.emit('app:resumed');
+        this.updateFirstWatch();
       },
     });
+  }
+
+  private startFirstWatch(): void {
+    if (!this.appState.isPlaying || !this.playerMode.isRoaming) return;
+    const table = shipLayout.props.find((p) => p.id === 'dashboard')!;
+    this.releaseControls();
+    this.powerCountdown.update(null);
+    this.drone.place(vec3(table.center.x, 1.1, table.center.z + 3));
+    this.followCamera.faceBow();
+    this.firstWatch.start(document.body, this.firstWatchContext());
+    this.renderer.domElement.focus();
+    this.updateFirstWatch();
+  }
+
+  private firstWatchContext(): TourContext {
+    return {
+      suspended:
+        document.hidden ||
+        !this.appState.isPlaying ||
+        this.playerMode.isAway ||
+        this.combat.isOpen ||
+        this.menu.isOpen ||
+        this.playerMode.mode === 'cinematic',
+      blocked: this.warpIntercom.hasPriority,
+      level: this.atmosphere.settings.announcements,
+      dashboardOpen: this.dashboard.isOpen,
+      host: this.puzzleOverlay.guideHost ?? this.dashboard.guideHost ?? document.body,
+    };
+  }
+
+  private updateFirstWatch(observation: FirstWatchObservation = {}): void {
+    const context = this.firstWatchContext();
+    this.firstWatch.update(observation, context);
+    this.firstWatchBeacon.update(
+      this.elapsed,
+      this.firstWatch.isActive &&
+        this.firstWatch.state.step?.id === 'deck' &&
+        this.playerMode.isRoaming &&
+        !context.suspended,
+      this.reducedMotion.matches,
+    );
+  }
+
+  private returnGuideFocus(): void {
+    const host = this.puzzleOverlay.guideHost ?? this.dashboard.guideHost;
+    if (host) host.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+    else this.renderer.domElement.focus();
   }
 
   /** Presentation-only rebuild while paused. Controllers, travel, audio and saves stay in place. */
@@ -758,7 +946,12 @@ export class Game {
     const next = buildShip(shipLayout, theme);
     try {
       for (const [surface, art] of this.surfaceArt) next.applySurfaceArt(surface, art);
-      next.update(this.elapsed, this.cabinPower.level);
+      next.update(
+        this.elapsed,
+        this.atmosphere.settings.steady ? 1 : this.cabinPower.level,
+        this.reducedMotion.matches,
+        this.atmosphere.settings,
+      );
     } catch (error) {
       next.dispose();
       throw error;
@@ -775,7 +968,7 @@ export class Game {
 
   /** Crossfade these ship loops on leaving for Vesper and returning to the bridge. */
   private setDockedSoundscape(audible: boolean): void {
-    for (const loop of ['amb_ship_hum', 'music_roaming', 'sfx_drone_hover', 'amb_cryo_bay']) {
+    for (const loop of ['amb_ship_hum', 'sfx_drone_hover', 'amb_cryo_bay']) {
       if (audible) this.audio.playLoop(loop);
       else this.audio.stopLoop(loop);
     }
@@ -783,6 +976,8 @@ export class Game {
 
   /** Per-step audio gains: hover follows speed, cryo ambience proximity. */
   private updateAudio(dt: number): void {
+    const mix = this.atmosphere.settings;
+    this.audio.setLoopGain('amb_ship_hum', mix.hum);
     const { velocity, position } = this.drone.snapshot;
     const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
     const factor = Math.min(1, speed / gameConfig.drone.maxSpeed);
@@ -797,7 +992,7 @@ export class Game {
         position.z <= this.cryoRoom.maxZ;
       const blend = 1 - Math.exp(-2 * dt);
       this.cryoGain += ((inside ? 1 : 0) - this.cryoGain) * blend;
-      this.audio.setLoopGain('amb_cryo_bay', this.cryoGain);
+      this.audio.setLoopGain('amb_cryo_bay', this.cryoGain * mix.air);
     }
 
     // The engine spools with the journey: louder and higher as speed builds.
@@ -805,7 +1000,7 @@ export class Game {
     const way = this.travelView.driftSpeed;
     this.audio.setLoopGain(
       'amb_engine_cruise',
-      cfg.engineIdleGain + (1 - cfg.engineIdleGain) * way,
+      (cfg.engineIdleGain + (1 - cfg.engineIdleGain) * way) * mix.engine,
     );
     this.audio.setLoopRate(
       'amb_engine_cruise',
@@ -818,6 +1013,9 @@ export class Game {
       nearEngine,
       outside: this.droneOutside,
       muted: this.playerMode.isAway,
+      electricalGain: mix.hum,
+      airGain: mix.air,
+      rumbleGain: mix.engine,
     });
     this.audio.setLoopGain('music_vesper', this.salvageSounds.muted ? 0 : 1);
     this.audio.update(dt);
@@ -879,6 +1077,7 @@ export class Game {
 
   /** Hand the screen to an overlay: drop focus and prompt. */
   private releaseControls(): void {
+    this.input.release();
     const focusChange = this.interaction.clear();
     if (focusChange?.blurred) {
       this.events.emit('interact:blurred', { interactableId: focusChange.blurred.id });
@@ -891,7 +1090,13 @@ export class Game {
     const destinationId = this.shipState.destinationId;
     return buildDashboardData({
       companions: this.progress.snapshot.companions,
-      power: this.cabinPower.snapshot,
+      power: this.atmosphere.settings.steady
+        ? {
+            ...this.cabinPower.snapshot,
+            busy: false,
+            status: 'Steady lighting · atmosphere override',
+          }
+        : this.cabinPower.snapshot,
       rooms: shipLayout.rooms,
       podCount: shipLayout.props.filter((p) => p.kind === 'pod').length,
       phase: this.shipState.phase,
@@ -921,6 +1126,10 @@ export class Game {
       {
         onRoomSelected: (roomId) => this.hologram.setHighlight(roomId),
         onPowerCommand: (command) => {
+          if (command !== 'voice')
+            this.atmosphere.change((s) => {
+              s.steady = false;
+            });
           if (command === 'start') this.cabinPower.startNow();
           if (command === 'automatic')
             this.cabinPower.setAutomatic(!this.cabinPower.snapshot.automatic);
@@ -1115,6 +1324,18 @@ export class Game {
     }
   }
 
+  private applyDriveVibration(camera: THREE.PerspectiveCamera, scale: number): void {
+    const drive = this.travelView.driftSpeed;
+    if (drive <= 0 || this.reducedMotion.matches) return;
+    const t = this.travelTickMs / 1000;
+    // Mount flex is slow and uneven, with a tighter vibration at ignition.
+    const ignition = this.shipState.phase === 'departing' ? Math.sin(Math.PI * drive) ** 2 : 0;
+    const strength = scale * (drive + 0.7 * ignition) * (0.78 + 0.22 * Math.sin(2.7 * t));
+    camera.rotateZ(strength * (0.01 * Math.sin(11 * t) + 0.004 * Math.sin(29 * t)));
+    camera.rotateX(strength * (0.006 * Math.sin(17 * t + 0.4) + 0.003 * Math.sin(35 * t)));
+    camera.rotateY(strength * 0.004 * Math.sin(13 * t + 1.1));
+  }
+
   private render(alpha: number): void {
     if (this.ascent.isOpen) {
       // The climb draws its own scene into the shared canvas; the ship view waits.
@@ -1153,6 +1374,18 @@ export class Game {
     }
     this.lastFrameAt = now;
 
+    if (this.titleScreen.isOpen) {
+      const { position, lookAt } = openingPose(
+        this.openingSeconds,
+        this.spaceCamera.aspect,
+        this.reducedMotion.matches,
+      );
+      this.spaceCamera.position.set(position.x, position.y, position.z);
+      this.spaceCamera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+      this.pipeline.render(false);
+      return;
+    }
+
     const snapshot = this.drone.snapshot;
     this.droneVisual.apply(snapshot, alpha, now / 1000, this.warningBeat.flash);
 
@@ -1161,6 +1394,7 @@ export class Game {
       const { position, lookAt } = this.cinematicPose;
       this.spaceCamera.position.set(position.x, position.y, position.z);
       this.spaceCamera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+      this.applyDriveVibration(this.spaceCamera, 0.55);
       this.pipeline.render(false);
       return;
     }
@@ -1199,18 +1433,14 @@ export class Game {
       this.camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
     }
 
-    // Tiny camera rotations transmit drive vibration without moving collision geometry.
-    if (this.travelView.driftSpeed > 0 && !this.reducedMotion.matches) {
-      const t = this.travelTickMs / 1000;
-      const strength = this.travelView.driftSpeed;
-      this.camera.rotateZ(strength * 0.0028 * Math.sin(t * 18));
-      this.camera.rotateX(strength * 0.0017 * Math.sin(t * 29 + 0.4));
-    }
+    this.applyDriveVibration(this.camera, 1);
     if (this.dashboard.isOpen) {
       this.hologram.frameInDashboard(
         this.camera,
         this.dashboard.activeTab === 'logbook',
         window.innerWidth,
+        this.dashboard.focusAmount(this.reducedMotion.matches),
+        this.dashboard.activeTab === 'ship',
       );
     }
     const view = chooseView({
@@ -1296,6 +1526,10 @@ export class Game {
    * graphics chip is on the right setting before play begins.
    */
   private calibrateResolution(): void {
+    if (this.sharpHallway) {
+      this.applyPixelRatio(this.resolution.calibrate(1));
+      return;
+    }
     const cfg = gameConfig.rendering.adaptive;
     const sharpest = this.sharpestPixelRatio();
     if (sharpest <= cfg.minScale) {

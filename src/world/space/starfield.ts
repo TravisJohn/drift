@@ -86,7 +86,7 @@ export class Starfield {
       this.positions,
       createStarAttributes(cfg.starCount, cfg.starMinSize, cfg.starMaxSize, random),
     );
-    this.material = createStarMaterial();
+    this.material = createStarMaterial('local');
     this.points = new THREE.Points(this.geometry, this.material);
     // The field surrounds the camera; never let Three cull it away.
     this.points.frustumCulled = false;
@@ -98,9 +98,10 @@ export class Starfield {
   }
 
   /** `driftSpeed` is 0..1 of full cruise speed (from the TravelDirector). */
-  update(dt: number, driftSpeed: number, elapsed: number): void {
-    this.material.uniforms.uTime!.value = elapsed;
-    if (driftSpeed <= 0) return;
+  update(dt: number, driftSpeed: number, visibility: number): void {
+    this.points.visible = driftSpeed > 0 && visibility > 0;
+    this.material.uniforms.uOpacity!.value = 0.45 * driftSpeed * visibility;
+    if (!this.points.visible) return;
     advanceStars(this.positions, driftSpeed * gameConfig.space.cruiseStarSpeed * dt, this.extent);
     this.geometry.getAttribute('position').needsUpdate = true;
   }

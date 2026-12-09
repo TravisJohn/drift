@@ -4,9 +4,9 @@ Drift audio drop folder
 Each folder here is one moment in the game. Drop any .ogg, .mp3 or .wav
 file into a folder, under any file name, and it plays for that moment.
 
-  music              shared ship playlist: fallback for roaming and cruise
-  music_roaming      music while docked / roaming (overrides "music")
-  music_cruise       music during autopilot travel (overrides "music")
+  music              shared manual-start onboard radio playlist
+  music_roaming      legacy slot (no automatic playback)
+  music_cruise       legacy slot (no automatic playback)
   music_vesper       Vesper Station away mission (uses a synth score when empty)
   amb_ship_hum       constant low ship hum
   amb_engine_cruise  engine wash during travel
@@ -19,11 +19,18 @@ file into a folder, under any file name, and it plays for that moment.
 
 How it behaves
 
+- Open Ship > Atmosphere and press Play radio for the shared music folder.
+  Radio stays off until Play, and shows Now Playing for each new song.
+  After changing the music files, press Reload station in that terminal.
+  public/radio/station.json can supply hosted songs with titles and artists;
+  see docs/ONBOARD-RADIO.md for the shared production playlist.
+
 - Several files in one folder take turns: music and ambience play one
   after another and start over; a sound effect picks the next file each
   time it fires.
 - One file alone in a music or ambience folder loops forever.
-- While "npm run dev" is running you can add, replace and delete files
+- For the non-radio sound folders, while "npm run dev" is running you can
+  add, replace and delete files
   at any time. The game picks the change up within a second, without a
   reload. Delete the track that is playing and the next one fades in.
 - An empty folder is fine: the game runs silent for that moment and logs

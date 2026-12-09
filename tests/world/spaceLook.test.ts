@@ -37,14 +37,15 @@ describe('createStarAttributes (what makes a sky read as a sky)', () => {
     expect(tints.size).toBe(3);
   });
 
-  it('the brightest stars exceed 1 so the bloom pass makes them glow', () => {
+  it('keeps nearly all star cores below the bloom range', () => {
+    expect([...attrs.colors].filter((c) => c > 1).length).toBeLessThan(attrs.colors.length / 100);
     expect(Math.max(...attrs.colors)).toBeGreaterThan(1);
   });
 
   it('is deterministic: same seed, same sky', () => {
     const again = createStarAttributes(4000, 1, 10, mulberry32(3));
     expect(Array.from(again.sizes)).toEqual(Array.from(attrs.sizes));
-    expect(Array.from(again.phases)).toEqual(Array.from(attrs.phases));
+    expect(Array.from(again.colors)).toEqual(Array.from(attrs.colors));
   });
 
   it('rejects impossible inputs (fail loud)', () => {

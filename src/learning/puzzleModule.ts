@@ -18,6 +18,8 @@ export interface PuzzleHost {
 
 export interface PuzzleModule {
   readonly id: string;
+  /** Coding activities use a quiet glass workspace instead of the chart instruments. */
+  readonly presentation?: 'coding';
   /** Shown as the overlay's heading. */
   readonly title: string;
   /** Build the puzzle's DOM inside `body`. Called once per open. */

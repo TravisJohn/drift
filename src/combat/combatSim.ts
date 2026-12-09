@@ -16,6 +16,7 @@ import { angleBetween, clamp, intercept, segmentDistance } from './combatMath';
 import {
   type CombatEvent,
   type CombatInput,
+  type CombatLossReason,
   type CombatPhase,
   type CombatSettings,
   type CombatSnapshot,
@@ -52,11 +53,10 @@ import {
   steerMissile,
   updateLock,
 } from './weapons';
+import { rockCollisionTime } from './rockCollision';
 
 /** Rocks never start this close to the ship's starting point. */
 const ROCK_CLEARANCE = 320;
-/** Seconds a rock scrape protects the hull from the next one. */
-const ROCK_SCRAPE_COOLDOWN = 0.6;
 /** Outline points per rock. */
 const ROCK_POINTS = 9;
 /** Recycled rocks reappear within this angle either side of the nose. */
@@ -64,6 +64,7 @@ const ROCK_RESPAWN_ARC = 1.2;
 
 export class CombatSim {
   private phase: CombatPhase = 'fighting';
+  private lossReason: CombatLossReason | null = null;
   private time = 0;
   private wave = 0;
   private score = 0;
@@ -101,7 +102,6 @@ export class CombatSim {
       shotCooldown: 0,
       missileCooldown: 0,
       lastDamageAt: -Infinity,
-      rockCooldown: 0,
     };
     this.rocks = this.makeRocks();
   }
@@ -120,6 +120,7 @@ export class CombatSim {
   get snapshot(): CombatSnapshot {
     return {
       phase: this.phase,
+      lossReason: this.lossReason,
       difficulty: this.difficulty,
       time: this.time,
       wave: this.wave,
@@ -143,17 +144,25 @@ export class CombatSim {
     this.events = [];
     if (this.wave === 0) throw new Error('CombatSim: call begin() before step()');
     if (this.isOver) return this.events;
+    if (this.player.hull <= 0) {
+      this.finish('lost');
+      return this.events;
+    }
     this.time += dt;
 
+    const previousPosition = this.player.pos;
     this.movePlayer(dt, input);
+    // Physical contact takes priority over firing or scoring in this step.
+    this.updateRocks(dt, previousPosition);
+    if (this.isOver) return this.events;
     this.updateDefences(dt);
     this.updateWeapons(dt, input);
     this.updateRaiders(dt);
-    this.updateRocks(dt);
     this.updateShots(dt);
+    if (this.isOver) return this.events;
     this.collideBodies();
+    if (this.isOver) return this.events;
     this.updateWaves(dt);
-    if (this.player.hull <= 0 && !this.isOver) this.finish('lost');
     return this.events;
   }
 
@@ -176,7 +185,7 @@ export class CombatSim {
     p.energy = clamp(p.energy + (p.boosting ? -d.boostDrain : d.energyRefill) * dt, 0, d.energyMax);
 
     // The engines bring the motion round to the set notches at a limited
-    // rate, so a change (or a knock from a rock) takes a moment.
+    // rate, so a change of direction takes a moment.
     const target = setVelocity(p.throttle, p.strafe, p.boosting, ship);
     p.vel = approachVelocity(p.vel, target, engineAccel(p.boosting, ship), dt);
     p.pos = add(p.pos, scale(p.vel, dt));
@@ -185,7 +194,6 @@ export class CombatSim {
   private updateDefences(dt: number): void {
     const p = this.player;
     const d = this.s.defence;
-    p.rockCooldown = Math.max(0, p.rockCooldown - dt);
     if (this.time - p.lastDamageAt > d.shieldRegenDelay) {
       p.shield = Math.min(d.shieldMax, p.shield + d.shieldRegenRate * dt);
     }
@@ -311,23 +319,51 @@ export class CombatSim {
     return rocks;
   }
 
-  private updateRocks(dt: number): void {
+  private updateRocks(dt: number, previousPosition: Vec2): void {
+    let contact: number | null = null;
     for (const rock of this.rocks) {
-      rock.pos = add(rock.pos, scale(rock.vel, dt));
-      rock.angle += rock.spin * dt;
+      const hit = rockCollisionTime(
+        previousPosition,
+        this.player.pos,
+        this.s.ship.radius,
+        rock,
+        dt,
+      );
+      if (hit !== null) contact = Math.min(contact ?? 1, hit);
+    }
+    if (contact !== null) {
+      this.player.pos = add(
+        previousPosition,
+        scale(sub(this.player.pos, previousPosition), contact),
+      );
+      this.player.hull = 0;
+      this.player.boosting = false;
+      this.player.vel = vec2();
+      this.lock.targetId = null;
+      this.lock.progress = 0;
+    }
+    for (const rock of this.rocks) {
+      rock.pos = add(rock.pos, scale(rock.vel, dt * (contact ?? 1)));
+      rock.angle += rock.spin * dt * (contact ?? 1);
       // Space is endless: a rock left far behind is recycled ahead.
-      if (distance(rock.pos, this.player.pos) > this.s.fieldRadius) {
+      // Never sweep a recycled rock's teleport path through the player.
+      if (contact === null && distance(rock.pos, this.player.pos) > this.s.fieldRadius) {
         const angle = FORWARD + (this.random() * 2 - 1) * ROCK_RESPAWN_ARC;
-        const range = this.s.fieldRadius * (0.75 + this.random() * 0.2);
+        const range = Math.max(
+          ROCK_CLEARANCE + rock.radius * Math.max(...rock.outline),
+          this.s.fieldRadius * (0.75 + this.random() * 0.2),
+        );
         rock.pos = add(this.player.pos, scale(fromAngle(angle), range));
       }
     }
+    if (contact !== null) this.finish('lost', 'collision');
   }
 
   // --- Shots ---
 
   private updateShots(dt: number): void {
     for (const shot of this.shots) {
+      if (this.isOver) break;
       if (shot.life <= 0) continue; // shot down earlier this step
       if (shot.missile && shot.owner === 'enemy') {
         steerEnemyMissile(shot, this.player.pos, dt, this.s.enemy);
@@ -397,15 +433,10 @@ export class CombatSim {
       if (distance(r.pos, p.pos) < r.radius + this.s.ship.radius) {
         // A ram costs both sides: the raider is wrecked, the ship hurt.
         this.damagePlayer(this.s.defence.ramDamage, r.pos);
+        if (this.isOver) return;
         this.damageRaider(r, r.hp, r.pos);
       }
       for (const rock of this.rocks) this.pushOut(r, rock);
-    }
-    for (const rock of this.rocks) {
-      if (this.pushOut(p, rock) && p.rockCooldown === 0) {
-        p.rockCooldown = ROCK_SCRAPE_COOLDOWN;
-        this.damagePlayer(this.s.defence.rockDamage, p.pos);
-      }
     }
   }
 
@@ -440,9 +471,11 @@ export class CombatSim {
       shieldsDown: hadShield && p.shield === 0,
       hullCritical: p.hull > 0 && p.hull < 30,
     });
+    if (p.hull <= 0) this.finish('lost');
   }
 
   private damageRaider(r: Raider, amount: number, at: Vec2): void {
+    if (this.isOver) return;
     r.hp -= amount;
     if (r.hp > 0) {
       this.score += this.s.score.hit;
@@ -527,7 +560,8 @@ export class CombatSim {
     this.startWave(this.wave + 1);
   }
 
-  private finish(outcome: 'won' | 'lost'): void {
+  private finish(outcome: 'won' | 'lost', reason: CombatLossReason = 'damage'): void {
+    if (this.isOver) return;
     this.phase = outcome;
     if (outcome === 'won') {
       const bonus = this.s.score;
@@ -535,6 +569,9 @@ export class CombatSim {
         this.player.hull * bonus.hullBonus + this.player.shield * bonus.shieldBonus,
       );
     }
-    this.events.push({ type: outcome, score: this.score });
+    if (outcome === 'lost') {
+      this.lossReason = reason;
+      this.events.push({ type: 'lost', score: this.score, reason });
+    } else this.events.push({ type: 'won', score: this.score });
   }
 }

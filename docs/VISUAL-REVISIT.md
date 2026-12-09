@@ -116,7 +116,7 @@ Today: clean but sparse; hits and kills have little weight.
 - Juice: glowing additive lines, explosion rings, debris, shield ripple
   on hit, missile smoke trails, hit-stop, small screen shake. **S**
 - Background: layered holo grid with parallax, faint asteroid shadows. **S**
-- The cockpit renderer already has particles and shake; reuse its ideas. 
+- The cockpit renderer already has particles and shake; reuse its ideas.
 
 ### 8. Cockpit combat
 Today: the strongest 2D mode; raiders fly on one level near the horizon.
@@ -253,3 +253,16 @@ the token file exists. Shape-changing skins are the expensive ones.
 3. Skins: which directions appeal, and as a setting, unlockables, a
    single new direction, or per mode?
 4. Which mode should get the first visual pass?
+
+## 8. Playable exterior sky (6 December 2026)
+
+The preferred exterior look is a dark sky with tiny, mostly faint stellar
+pinpoints and a subtle blue-violet galactic band. Keep the distant stars
+steady during translation. Let the nearby station and service lights carry
+the visible glow and give the drone a sense of scale.
+
+The shared gameplay sky now follows this direction. For the same camera angle
+before and after, see [the previous sky](../prototypes/galaxy-before.webp) and
+[the current sky](../prototypes/galaxy-after.webp). The station and ship are
+existing geometry. The original visual reference is below.
+[Quiet Drift at Anchorage Point](https://chatgpt.com/library?file_id=libfile_40ff0db8744c8191b75dda89102aa189&account_id=personal)

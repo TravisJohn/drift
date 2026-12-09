@@ -47,6 +47,9 @@ export interface HumState {
   readonly outside?: boolean;
   /** The listener is aboard another vessel. */
   readonly muted?: boolean;
+  readonly electricalGain?: number;
+  readonly airGain?: number;
+  readonly rumbleGain?: number;
 }
 
 export interface HumMix {
@@ -55,6 +58,8 @@ export interface HumMix {
   readonly rumble: number;
   /** Cutoff of the air layer's filter, Hz: brighter when the engine works. */
   readonly airCutoffHz: number;
+  readonly driveGain: number;
+  readonly driveHz: number;
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -68,10 +73,17 @@ export function humMix(state: HumState, s: ShipHumSettings = gameConfig.audio.sh
   const room = 1 + s.engineRoomBoost * clamp01(state.nearEngine);
   const level = (s.enabled && !state.muted ? s.level : 0) * (state.outside ? s.outsideLevel : 1);
   return {
-    electrical: level * s.electricalLevel * room * (1 + 0.55 * engine),
-    air: level * s.airLevel * (1 + 0.18 * engine),
-    rumble: level * (s.rumbleIdle + (s.rumbleCruise - s.rumbleIdle) * engine) * room,
+    electrical:
+      level * s.electricalLevel * room * (1 + 0.55 * engine) * clamp01(state.electricalGain ?? 1),
+    air: level * s.airLevel * (1 + 0.18 * engine) * clamp01(state.airGain ?? 1),
+    rumble:
+      level *
+      (s.rumbleIdle + (s.rumbleCruise - s.rumbleIdle) * engine) *
+      room *
+      clamp01(state.rumbleGain ?? 1),
     airCutoffHz: 320 + 260 * engine,
+    driveGain: level * room * clamp01(state.rumbleGain ?? 1) * 0.42 * engine,
+    driveHz: s.baseHz * (0.62 + 0.36 * engine),
   };
 }
 
@@ -100,6 +112,8 @@ interface Graph {
   readonly air: GainNode;
   readonly airFilter: BiquadFilterNode;
   readonly rumble: GainNode;
+  readonly drive: GainNode;
+  readonly driveTone: OscillatorNode;
 }
 
 /** Seconds for a level change to settle most of the way (no clicks). */
@@ -127,11 +141,13 @@ export class ShipHum {
   update(state: HumState): void {
     if (!this.graph) return;
     const mix = humMix(state, this.settings);
-    const { context, electrical, air, airFilter, rumble } = this.graph;
+    const { context, electrical, air, airFilter, rumble, drive, driveTone } = this.graph;
     const now = context.currentTime;
     electrical.gain.setTargetAtTime(mix.electrical, now, SMOOTHING);
     air.gain.setTargetAtTime(mix.air, now, SMOOTHING);
     rumble.gain.setTargetAtTime(mix.rumble, now, SMOOTHING);
+    drive.gain.setTargetAtTime(mix.driveGain, now, SMOOTHING);
+    driveTone.frequency.setTargetAtTime(mix.driveHz, now, SMOOTHING);
     airFilter.frequency.setTargetAtTime(mix.airCutoffHz, now, SMOOTHING * 3);
   }
 
@@ -156,7 +172,14 @@ export class ShipHum {
     }
     const context = new Context();
     const out = context.createGain();
-    out.connect(context.destination);
+    // Catch coincident bass peaks near engineering before they reach the speakers.
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -5;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 16;
+    limiter.attack.value = 0.004;
+    limiter.release.value = 0.14;
+    out.connect(limiter).connect(context.destination);
 
     const layer = () => {
       const gain = context.createGain();
@@ -223,7 +246,20 @@ export class ShipHum {
     source(rumbleFilter);
     tone('sine', base * 0.7, 0.6, rumble);
 
-    this.graph = { context, electrical, air, airFilter, rumble };
+    // Hull resonance rises with thrust. Its upper harmonics carry the pitch on small speakers.
+    const drive = layer();
+    const driveTone = context.createOscillator();
+    driveTone.setPeriodicWave(
+      context.createPeriodicWave(
+        new Float32Array(6),
+        new Float32Array([0, 0.52, 0.78, 0.52, 0.22, 0.09]),
+      ),
+    );
+    driveTone.frequency.value = base * 0.62;
+    driveTone.connect(drive);
+    driveTone.start();
+
+    this.graph = { context, electrical, air, airFilter, rumble, drive, driveTone };
     return this.graph;
   }
 }

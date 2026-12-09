@@ -46,6 +46,9 @@ import { type TrimBox, type TrimRole, buildTrimBoxes } from './trim';
 import { type FrameGlow, buildFrames } from './frames';
 import { WARM_RETRO, type BridgeThemeId, type InteriorTheme } from '../../config/interiorThemes';
 import { buildLearningStation } from './learningStation';
+import { buildCommandDeckHall } from './commandDeckHall';
+import type { AtmosphereSettings } from '../../state/shipAtmosphere';
+import { atmosphereUniforms, updateAtmosphereUniforms, roomBrightness } from './atmosphereLighting';
 
 /** One axis-aligned box with a material role. */
 export interface ShipBox {
@@ -261,7 +264,12 @@ export interface ShipWorld {
    */
   applySurfaceArt(surface: ArtSurface, art: SurfaceArt): void;
   /** Animate breathing glows and light flicker. `elapsed` is seconds. */
-  update(elapsed: number, roomLevel?: number): void;
+  update(
+    elapsed: number,
+    roomLevel?: number,
+    reducedMotion?: boolean,
+    atmosphere?: AtmosphereSettings,
+  ): void;
   dispose(): void;
 }
 
@@ -283,7 +291,7 @@ export function buildRoomLights(layout: ShipLayout, theme?: InteriorTheme): Bake
     const base = {
       color: lightColor(
         THEMED_ROOMS.has(room.id) && theme ? theme.light : (ROOM_LIGHT[room.id] ?? 0xcfd8e3),
-        ROOM_LIGHT_INTENSITY,
+        ROOM_LIGHT_INTENSITY * (theme && room.id === 'corridor' ? 0.73 : 1),
       ),
       distance: Math.max(w, d) * 1.5,
       decay: 1.5,
@@ -356,8 +364,17 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
   const colliders: BoxCollider[] = [];
   const textures: PanelTextures[] = [];
   const propTextures: THREE.Texture[] = [];
+  const instrumentUpdates: ((
+    elapsed: number,
+    roomLevel: number,
+    reducedMotion: boolean,
+    consoleGlow?: number,
+  ) => void)[] = [];
   const pulses: GlowPulse[] = [];
   const cabinFixtures = new Map<THREE.MeshStandardMaterial, number>();
+  const fixtureRooms = new Map<THREE.MeshStandardMaterial, string>();
+  const guideFixtures = new Set<THREE.MeshStandardMaterial>();
+  const atmosphereLights = atmosphereUniforms(layout.rooms);
   const cabinLevel = { value: 1 };
   const lightWaver = { value: 1 };
   const frames = buildFrames(layout, gameConfig.interior.frameSpacing);
@@ -397,7 +414,7 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
       bakeVertexLight(positions, normals, roomLights, colliders, ownCollider),
     );
     if (!patched.has(material)) {
-      useBakedLight(material, lightWaver, cabinLevel);
+      useBakedLight(material, lightWaver, cabinLevel, atmosphereLights);
       patched.add(material);
     }
   };
@@ -524,8 +541,13 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
     mesh.name = roomId ? `trim:${role}:${roomId}` : `trim:${role}${themed ? ':warm-retro' : ''}`;
     group.add(mesh);
     if (BAKED_TRIM.includes(role)) lit.push(mesh);
-    if (role === 'accent' && material instanceof THREE.MeshStandardMaterial) {
+    if (
+      (role === 'accent' || role === 'guideLight' || role === 'doorLight') &&
+      material instanceof THREE.MeshStandardMaterial
+    ) {
       cabinFixtures.set(material, material.emissiveIntensity);
+      if (roomId) fixtureRooms.set(material, roomId);
+      if (role === 'guideLight') guideFixtures.add(material);
     }
     if (role === 'accent' && roomId === 'cryo') {
       // The cryo bay's rib lights breathe with the pods.
@@ -565,7 +587,26 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
     );
     lensMesh.name = 'bridge:practical-lenses';
     cabinFixtures.set(lenses, 1.3);
+    fixtureRooms.set(lenses, 'bridge');
     group.add(lensMesh);
+  }
+  const hallFinish = theme && buildCommandDeckHall(layout);
+  if (hallFinish) {
+    for (const position of hallFinish.lampPositions) {
+      roomLights.push({
+        position,
+        color: lightColor(0xffc174, 1.35),
+        distance: 1.6,
+        decay: 2,
+        softRadius: 0.32,
+        wavers: false,
+      });
+    }
+    cabinFixtures.set(hallFinish.lenses.material, hallFinish.lenses.material.emissiveIntensity);
+    fixtureRooms.set(hallFinish.lenses.material, 'corridor');
+    group.add(...hallFinish.meshes);
+    lit.push(...hallFinish.meshes);
+    propTextures.push(...hallFinish.textures);
   }
   for (const mesh of lit) bake(mesh);
 
@@ -578,6 +619,7 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
       THEMED_ROOMS.has(prop.roomId) ? theme : undefined,
     );
     propTextures.push(...(visual.textures ?? []));
+    if (visual.update) instrumentUpdates.push(visual.update);
     visual.group.name = `prop:${prop.roomId}:${prop.id ?? index}`;
     visual.group.position.set(prop.center.x, prop.center.y, prop.center.z);
     group.add(visual.group);
@@ -599,6 +641,7 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
     );
     group.add(station.group);
     cabinFixtures.set(station.glow, 0.8);
+    fixtureRooms.set(station.glow, 'lab');
   }
 
   // A dim base so nothing is ever pure black; all other room light is baked.
@@ -629,6 +672,7 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
     strip.position.set(cx, layout.ceilingHeight - 0.03, cz);
     strip.name = `fixture:${room.id}`;
     cabinFixtures.set(stripMaterial, STRIP_GLOW);
+    fixtureRooms.set(stripMaterial, room.id);
     group.add(strip);
     if (room.id === 'cryo') {
       // The cryo bay's strip breathes with the pods.
@@ -642,6 +686,9 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
     }
   }
 
+  const fixtureColors = new Map(
+    [...cabinFixtures.keys()].map((material) => [material, material.emissive.clone()]),
+  );
   return {
     group,
     colliders,
@@ -668,17 +715,45 @@ export function buildShip(layout: ShipLayout, bridgeTheme: BridgeThemeId = 'clas
       }
       material.needsUpdate = true;
     },
-    update(elapsed: number, roomLevel = 1) {
+    update(elapsed: number, roomLevel = 1, reducedMotion = false, atmosphere?: AtmosphereSettings) {
+      updateAtmosphereUniforms(atmosphereLights, atmosphere);
+      for (const update of instrumentUpdates)
+        update(elapsed, roomLevel, reducedMotion, atmosphere?.consoleGlow ?? 1);
       cabinLevel.value = roomLevel;
-      for (const [material, base] of cabinFixtures) material.emissiveIntensity = base * roomLevel;
+      for (const [material, base] of cabinFixtures) {
+        const brightness = roomBrightness(atmosphere, fixtureRooms.get(material));
+        const zone = ['bridge', 'corridor', 'lab'].indexOf(fixtureRooms.get(material) ?? '') + 1;
+        const tint = atmosphereLights.tint.value[zone]!;
+        material.emissive.copy(fixtureColors.get(material)!);
+        material.emissive.r *= tint.x / brightness;
+        material.emissive.g *= tint.y / brightness;
+        material.emissive.b *= tint.z / brightness;
+        material.emissiveIntensity =
+          base *
+          (guideFixtures.has(material)
+            ? atmosphere?.guides === false
+              ? 0
+              : Math.max(0.35, brightness)
+            : brightness * roomLevel);
+      }
       for (const p of pulses) {
-        const glow = p.base + p.amplitude * Math.sin(2 * Math.PI * p.frequency * elapsed + p.phase);
+        const glow =
+          p.base +
+          (atmosphere?.steady || reducedMotion
+            ? 0
+            : p.amplitude * Math.sin(2 * Math.PI * p.frequency * elapsed + p.phase));
         // Cryo fixtures breathe with the room. Equipment retains its standby glow.
         p.material.emissiveIntensity =
-          glow * (cabinFixtures.has(p.material) ? roomLevel : 0.55 + 0.45 * roomLevel);
+          glow *
+          (cabinFixtures.has(p.material)
+            ? roomLevel * roomBrightness(atmosphere, fixtureRooms.get(p.material))
+            : (0.55 + 0.45 * roomLevel) * (atmosphere?.consoleGlow ?? 1));
       }
       // Two incommensurate sines read as organic waver, stay deterministic.
-      lightWaver.value = 1 + 0.05 * Math.sin(elapsed * 9.7) + 0.04 * Math.sin(elapsed * 23.3 + 1.3);
+      lightWaver.value =
+        atmosphere?.steady || reducedMotion
+          ? 1
+          : 1 + 0.05 * Math.sin(elapsed * 9.7) + 0.04 * Math.sin(elapsed * 23.3 + 1.3);
     },
     dispose() {
       disposeObject3D(group);

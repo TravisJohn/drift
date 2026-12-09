@@ -1,4 +1,4 @@
-/* A worn blue projection: the ship and stars remain the backdrop. */
+/* Layered blue instruments around the real ship; reading and controls stay steady. */
 #dashboard {
   --holo: 104, 204, 255;
   --holo-text: #d4f2ff;
@@ -6,18 +6,24 @@
   font-family: Consolas, 'Courier New', monospace;
 }
 #dashboard .header {
-  top: 3.5vh;
-  gap: 11px;
+  top: 2vh;
+  left: 25vw;
+  right: 1.7vw;
+  transform: none;
+  gap: 7px;
 }
 #dashboard .title {
   font:
-    12px 'DRIFT Phosphor',
+    10px 'DRIFT Phosphor',
     monospace;
-  letter-spacing: 0.4em;
+  letter-spacing: 0.35em;
 }
 #dashboard .tabs {
-  padding: 5px 9px;
-  background: linear-gradient(100deg, #071b32d9, #123a55ad, #071b32d9);
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: space-between;
+  padding: 4px;
+  background: linear-gradient(100deg, #071b32e0, #123a55c9, #071b32e0);
   border-color: #80caff70;
   border-top: 2px solid #b6ecff;
   box-shadow:
@@ -25,65 +31,357 @@
     inset 0 -1px 0 #73c5ff38;
 }
 #dashboard .tab {
-  padding: 9px 13px;
+  justify-content: center;
+  flex: 1 0 auto;
+  padding: 7px 8px;
   font:
     12px 'DRIFT Phosphor',
     monospace;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
+  gap: 6px;
 }
 #dashboard .holo {
   background:
     repeating-linear-gradient(0deg, #83cfff07 0 1px, transparent 1px 4px),
-    linear-gradient(125deg, #102e4bdd, #061627c9);
+    linear-gradient(125deg, #102e4bdd, #061627dd);
   border-color: #6fc6ff66;
   border-top: 2px solid #b4eaffaa;
   box-shadow:
     0 0 30px #2c8dde1a,
     inset 0 0 40px #2b83ce12;
 }
-#dashboard .holo.left {
-  left: 3.5vw;
-}
-#dashboard .holo.right {
-  right: 3.5vw;
-}
 #dashboard .holo::after {
-  opacity: 0.22;
+  opacity: 0.18;
   animation-duration: 15s;
 }
-#dashboard .row {
-  font-size: clamp(10px, 0.73vw, 12px);
-  gap: 8px;
+#dashboard .holo::before {
+  inset: 0;
+}
+#dashboard .holo,
+#dashboard .holo * {
+  scrollbar-width: thin;
+  scrollbar-color: #4d8fb377 transparent;
+}
+#dashboard .holo.right {
+  overflow-x: hidden;
+}
+#dashboard .holo.right {
+  right: 1.7vw;
+  top: 49%;
+  max-height: 59vh;
+  transform: translateY(-50%) rotateY(-3deg);
+}
+#dashboard.logbook-active .holo.right {
+  right: 1.7vw;
+  top: 49%;
+  min-height: 51vh;
+  max-height: 60vh;
+}
+#dashboard .holo.left,
+#dashboard.logbook-active .holo.left {
+  top: auto;
+  bottom: 4.7vh;
+  left: 1.5vw;
+  width: 44vw;
+  height: 15vh;
+  padding: 10px 13px;
+  box-sizing: border-box;
+  transform: none;
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  grid-template-rows: 15px minmax(0, 1fr);
+  column-gap: 20px;
+  overflow: auto;
+}
+#dashboard .holo.left h3,
+#dashboard .holo.left h3:not(:first-child) {
+  font:
+    9px 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.16em;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: #a0d7f5;
+}
+#dashboard .holo.left > :nth-child(1) {
+  grid-column: 1;
+  grid-row: 1;
+}
+#dashboard .holo.left > :nth-child(2) {
+  grid-column: 1;
+  grid-row: 2;
+}
+#dashboard .holo.left > :nth-child(3) {
+  grid-column: 2;
+  grid-row: 1;
+}
+#dashboard .holo.left > :nth-child(4) {
+  grid-column: 2;
+  grid-row: 2;
+}
+#dashboard .holo.left .row {
+  font:
+    clamp(8px, 0.65vw, 11px)/1.4 Consolas,
+    monospace;
+  margin: 0;
+  padding: 0;
+  gap: 7px;
+}
+#dashboard .holo.left .row .value {
+  font: inherit;
+}
+#dashboard .logbook-layout {
+  min-height: 20vh;
+}
+#dashboard .logbook-index,
+#dashboard .logbook-page {
+  max-height: 28vh;
+}
+#dashboard .logbook-editor textarea {
+  min-height: 75px;
+  height: 12vh;
+  max-height: 22vh;
+}
+#dashboard .logbook-editor label {
+  margin-top: 7px;
+}
+#dashboard .logbook-feedback {
+  margin: 4px 0;
+}
+#dashboard .logbook-panel:has(.logbook-editor:not([hidden])) .logbook-tail {
+  display: none;
 }
 #dashboard .row .value {
   overflow-wrap: anywhere;
   text-align: right;
 }
+#dashboard .footer,
+#dashboard.logbook-active .footer {
+  bottom: 1.1vh;
+  max-width: 94vw;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  white-space: normal;
+  text-align: center;
+}
 #dashboard .deck-instruments {
-  display: none;
   pointer-events: none;
   color: #96d7ff;
-  text-shadow: 0 0 8px #4aa9ff55;
+  text-shadow: 0 0 7px #4aa9ff35;
 }
-#dashboard.logbook-active .deck-instruments {
+#dashboard .deck-processes {
+  position: absolute;
+  left: 1.5vw;
+  top: 2vh;
+  bottom: 21.2vh;
+  width: 22vw;
+  padding: 10px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto repeat(3, minmax(0, 1fr)) auto auto;
+  gap: 8px;
+  border: 1px solid #67b3e580;
+  border-top: 2px solid #a1e3ff;
+  background:
+    repeating-linear-gradient(0deg, #83cfff08 0 1px, transparent 1px 4px),
+    linear-gradient(110deg, #0b2b43e3, #061729c9);
+  box-shadow:
+    inset 0 0 35px #2b8de51a,
+    0 0 23px #278be526;
+}
+#dashboard .deck-process-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0 7px;
+  border-bottom: 1px solid #6ab6ed4d;
+  font:
+    clamp(8px, 0.72vw, 12px) 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.05em;
+}
+#dashboard .deck-process-mast > span {
+  font:
+    7px Consolas,
+    monospace;
+  color: #e0bc7c;
+  border: 1px solid #e0bc7c66;
+  padding: 2px 4px;
+}
+#dashboard .deck-code {
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid #67b3e55c;
+  border-left: 2px solid #85d7fbc9;
+  background: #08203966;
+  display: flex;
+  flex-direction: column;
+}
+#dashboard .deck-code-mast {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #6ab6ed38;
+  font:
+    clamp(9px, 0.75vw, 12px) 'DRIFT Phosphor',
+    monospace;
+}
+#dashboard .deck-code-mast > span {
+  color: #e1bf87;
+  font:
+    8px Consolas,
+    monospace;
+}
+#dashboard .deck-code-lines {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 5px;
+  font:
+    clamp(8px, 0.62vw, 11px)/1.55 Consolas,
+    monospace;
+  color: #a3cbe2;
+}
+#dashboard .deck-code-lines > div {
+  white-space: pre;
+}
+#dashboard .deck-code-number {
+  display: inline-block;
+  width: 26px;
+  color: #508aaf;
+}
+#dashboard .deck-code-lines .typing::after {
+  content: '▎';
+  color: #e6c489;
+  animation: deck-cursor 1.3s steps(1) infinite;
+}
+#dashboard .deck-code-meta {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 4px;
+  font:
+    7px/1.3 Consolas,
+    monospace;
+  letter-spacing: 0.04em;
+  color: #7eabc8;
+}
+#dashboard .deck-signal {
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  margin-top: 5px;
+  opacity: 0.65;
+}
+#dashboard .deck-signal i {
+  width: 2px;
+  flex: 1 1 0;
+  max-width: 4px;
+  height: calc(var(--bar) * 1%);
+  background: #88cfff;
+  transform-origin: center;
+  animation: deck-signal 2.8s ease-in-out var(--delay) infinite alternate;
+}
+#dashboard .deck-code:nth-of-type(2) .deck-signal i {
+  animation-duration: 3.7s;
+}
+#dashboard .deck-code:nth-of-type(3) .deck-signal i {
+  animation-duration: 4.5s;
+}
+#dashboard .deck-process-queue {
+  font:
+    8px/1.5 Consolas,
+    monospace;
+}
+#dashboard .deck-process-queue > strong {
   display: block;
+  margin-bottom: 4px;
+  color: #acd9f4;
+  font:
+    10px 'DRIFT Phosphor',
+    monospace;
+}
+#dashboard .deck-process-queue > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#dashboard .deck-process-queue i {
+  width: 30%;
+  height: 5px;
+  align-self: center;
+  background: repeating-linear-gradient(90deg, #78d3ff 0 3px, transparent 3px 5px);
+  transform: scaleX(var(--load));
+  transform-origin: left;
+  animation: deck-queue 12s ease-in-out var(--delay) infinite alternate;
+}
+#dashboard .deck-process-tail {
+  font:
+    7px Consolas,
+    monospace;
+  color: #6b9bb7;
+  white-space: nowrap;
+  overflow: hidden;
+  border-top: 1px solid #6ab6ed38;
+  padding-top: 5px;
+}
+#dashboard .deck-processing-rail {
+  position: absolute;
+  top: 11.8vh;
+  left: 25vw;
+  right: 1.7vw;
+  height: 5.7vh;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #67b3e580;
+  background: linear-gradient(100deg, #0c2a44d9, #091e35b3);
+}
+#dashboard .deck-processing-rail > div {
+  position: relative;
+  padding: 7px 12px;
+  border-right: 1px solid #6ab6ed38;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: center;
+  gap: 4px 8px;
+  font:
+    8px 'DRIFT Phosphor',
+    monospace;
+}
+#dashboard .deck-processing-rail strong {
+  font-weight: 400;
+  text-align: right;
+  color: #bee9ff;
+}
+#dashboard .deck-processing-rail .deck-signal {
+  grid-column: 1/-1;
+  height: 8px;
+  margin: 0;
 }
 #dashboard .deck-projection-label {
+  display: none;
   position: absolute;
-  top: 22%;
-  left: 35%;
+  top: 24%;
+  left: 36%;
   transform: translateX(-50%);
-  display: grid;
   justify-items: center;
   gap: 7px;
   white-space: nowrap;
+}
+#dashboard.logbook-active .deck-projection-label {
+  display: grid;
 }
 #dashboard .deck-projection-label span,
 #dashboard .deck-projection-label small {
   font:
     8px Consolas,
     monospace;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.13em;
   color: #82b5d2;
 }
 #dashboard .deck-projection-label strong {
@@ -94,20 +392,22 @@
   color: #c2eeff;
 }
 #dashboard .deck-projection-reticle {
+  display: none;
   position: absolute;
   top: 69%;
   left: 35%;
-  width: 24vw;
-  height: 7vw;
+  width: 22vw;
+  height: 6vw;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 1px solid #5fbbff55;
   box-shadow:
     0 0 23px #3789d533,
     inset 0 0 20px #3789d526;
-  background:
-    linear-gradient(90deg, transparent 49.8%, #6dbdff4d 50%, transparent 50.2%),
-    linear-gradient(0deg, transparent 49.5%, #6dbdff4d 50%, transparent 50.5%);
+  background: linear-gradient(90deg, transparent 49.8%, #6dbdff4d 50%, transparent 50.2%);
+}
+#dashboard.logbook-active .deck-projection-reticle {
+  display: block;
 }
 #dashboard .deck-projection-reticle i {
   position: absolute;
@@ -127,85 +427,80 @@
   left: 50%;
   transform: translateX(-50%);
   letter-spacing: 0.2em;
-  font-size: 8px;
-  white-space: nowrap;
-  color: #87c2e4;
-}
-#dashboard .deck-code {
-  position: absolute;
-  bottom: 17%;
-  left: 3.5vw;
-  width: min(290px, 23vw);
-  padding: 12px 13px 9px;
-  box-sizing: border-box;
-  border: 1px solid #509bcb70;
-  border-left: 2px solid #9de0ffb3;
-  background:
-    repeating-linear-gradient(0deg, #83cfff07 0 1px, transparent 1px 4px),
-    linear-gradient(120deg, #0a2240b3, #08192b99);
-  box-shadow:
-    inset 0 0 22px #2b8de512,
-    0 0 18px #278be51a;
-  transform: perspective(1000px) rotateY(4deg);
-}
-#dashboard .deck-code-mast {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #6ab6ed4d;
-  font:
-    9px 'DRIFT Phosphor',
-    monospace;
-  letter-spacing: 0.1em;
-}
-#dashboard .deck-code-mast span:last-child {
-  color: #729dbb;
-  font:
-    8px Consolas,
-    monospace;
-}
-#dashboard .deck-code-lines {
-  height: 104px;
-  padding-top: 8px;
-  overflow: hidden;
-  font:
-    clamp(8px, 0.6vw, 10px)/16px Consolas,
-    monospace;
-  color: #99c9e6;
-}
-#dashboard .deck-code-lines > div {
-  white-space: pre;
-}
-#dashboard .deck-code-number {
-  display: inline-block;
-  width: 24px;
-  color: #5187aa;
-}
-#dashboard .deck-code-lines .typing::after {
-  content: '▎';
-  color: #c6f2ff;
-  animation: deck-cursor 1.3s steps(1) infinite;
-}
-#dashboard .deck-signal {
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  margin: 8px 0 5px;
-  opacity: 0.65;
-}
-#dashboard .deck-signal i {
-  width: 2px;
-  height: calc(var(--bar) * 1%);
-  background: #88cfff;
-  animation: deck-signal 2.8s ease-in-out var(--delay) infinite alternate;
-}
-#dashboard .deck-code > small {
-  color: #6694b4;
   font-size: 7px;
-  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+#dashboard .deck-instrument-rail {
+  position: absolute;
+  bottom: 4.7vh;
+  left: 47vw;
+  right: 1.7vw;
+  height: 15vh;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 0.9fr;
+  border: 1px solid #67b3e580;
+  background: linear-gradient(110deg, #0b2b43e3, #061729d9);
+}
+#dashboard .deck-instrument-pane {
+  min-width: 0;
+  overflow: hidden;
+  border-right: 1px solid #6ab6ed38;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#dashboard .deck-instrument-pane > strong {
+  font:
+    clamp(8px, 0.7vw, 11px) 'DRIFT Phosphor',
+    monospace;
+  letter-spacing: 0.05em;
+}
+#dashboard .deck-instrument-pane > small {
+  font:
+    7px/1.3 Consolas,
+    monospace;
+  color: #7aabc5;
+}
+#dashboard .deck-event {
+  font:
+    clamp(7px, 0.55vw, 9px)/1.4 Consolas,
+    monospace;
+  white-space: nowrap;
+  color: #72a9c9;
+}
+#dashboard .deck-event.active {
+  color: #e4c18a;
+}
+#dashboard .deck-instrument-pane .deck-signal {
+  flex: 1;
+  margin: 0;
+}
+#dashboard .deck-memory {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 3px;
+  flex: 1;
+}
+#dashboard .deck-memory i {
+  background: #80d8ff99;
+  animation: deck-memory 8s steps(2) var(--delay) infinite alternate;
+}
+#dashboard .deck-memory i.dim {
+  opacity: 0.2;
+}
+#dashboard .deck-edge-banner {
+  position: absolute;
+  right: 0.25vw;
+  top: 26%;
+  bottom: 25%;
+  writing-mode: vertical-rl;
+  font:
+    7px Consolas,
+    monospace;
+  letter-spacing: 0.22em;
+  color: #7bb7d5;
+  overflow: hidden;
 }
 #dashboard .logbook-panel h3 {
   text-shadow: 0 0 15px #55b9ff55;
@@ -216,6 +511,9 @@
 }
 #dashboard .logbook-record[aria-pressed='true'] {
   box-shadow: inset 12px 0 28px #54adff0a;
+}
+#dashboard .deck-instruments:not(.deck-running) * {
+  animation-play-state: paused !important;
 }
 @keyframes deck-ring {
   to {
@@ -234,39 +532,112 @@
     opacity: 0.5;
   }
 }
-@media (max-width: 1100px) {
-  #dashboard.logbook-active .deck-instruments {
-    display: none;
+@keyframes deck-queue {
+  to {
+    transform: scaleX(0.96);
   }
+}
+@keyframes deck-memory {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 1100px) {
   #dashboard .header {
-    top: 2vh;
+    left: 3vw;
+    right: 3vw;
   }
   #dashboard .tab {
     padding: 7px 9px;
     font-size: 11px;
   }
-}
-@media (max-height: 650px) and (min-width: 1101px) {
-  #dashboard.logbook-active .holo.left {
-    top: 40%;
-    padding: 10px 14px;
+  #dashboard .deck-processes,
+  #dashboard .deck-instrument-rail,
+  #dashboard .deck-edge-banner,
+  #dashboard.logbook-active .deck-projection-label,
+  #dashboard.logbook-active .deck-projection-reticle {
+    display: none;
   }
-  #dashboard.logbook-active .holo.left h3 {
-    margin-top: 8px;
-    margin-bottom: 5px;
+  #dashboard .deck-processing-rail {
+    left: 3vw;
+    right: 3vw;
+  }
+  #dashboard .holo.left,
+  #dashboard.logbook-active .holo.left {
+    display: grid;
+    left: 3vw;
+    width: 94vw;
+  }
+  #dashboard.logbook-active .holo.right {
+    top: 49%;
+    min-height: 43vh;
+    max-height: 57vh;
+  }
+}
+@media (max-width: 600px) {
+  #dashboard .title {
+    font-size: 8px;
+    letter-spacing: 0.2em;
+  }
+  #dashboard .deck-processing-rail {
+    top: 13vh;
+    height: 5vh;
+  }
+  #dashboard .deck-processing-rail > div {
+    padding: 4px;
+    font-size: 6px;
+    gap: 2px;
+  }
+  #dashboard .deck-processing-rail strong {
+    font-size: 6px;
+  }
+  #dashboard .holo.left,
+  #dashboard.logbook-active .holo.left {
+    padding: 7px;
+    column-gap: 10px;
+  }
+  #dashboard .holo.left .row {
+    font-size: 8px;
+  }
+}
+@media (max-height: 600px) {
+  #dashboard .deck-processes {
+    padding: 6px;
+    gap: 5px;
   }
   #dashboard .deck-code {
-    bottom: 15%;
+    padding: 5px;
   }
   #dashboard .deck-code-lines {
-    height: 65px;
+    font-size: 7px;
+    line-height: 1.3;
   }
-  #dashboard .deck-signal {
-    height: 12px;
-    margin: 4px 0;
+  #dashboard .deck-code-meta,
+  #dashboard .deck-process-tail {
+    font-size: 6px;
   }
-  #dashboard .deck-projection-label {
-    top: 25%;
+  #dashboard .deck-code .deck-signal {
+    height: 7px;
+  }
+  #dashboard .deck-process-queue {
+    font-size: 7px;
+    line-height: 1.3;
+  }
+  #dashboard .deck-processing-rail {
+    top: 14vh;
+  }
+  #dashboard .holo.left,
+  #dashboard.logbook-active .holo.left {
+    padding: 6px 10px;
+    grid-template-rows: 11px minmax(0, 1fr);
+  }
+  #dashboard .holo.left .row {
+    font-size: 7px;
+    line-height: 1.2;
+  }
+  #dashboard .deck-instrument-pane {
+    padding: 6px;
+    gap: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -278,5 +649,183 @@
   }
   #dashboard .deck-code-lines .typing::after {
     display: none;
+  }
+}
+
+/* An instrument opens towards the projection. Its controls stay live in both sizes. */
+#dashboard .holo.right {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform-origin: right center;
+  transition:
+    width 240ms ease-out,
+    height 240ms ease-out,
+    scale 150ms ease-out,
+    border-color 150ms;
+}
+#dashboard .command-size {
+  flex: none;
+  align-self: flex-end;
+  position: relative;
+  z-index: 1;
+  min-height: 26px;
+  padding: 3px 9px;
+  color: #abdbf3;
+  background: #112d40;
+  border: 1px solid #5386a0;
+  font:
+    11px Consolas,
+    monospace;
+  cursor: pointer;
+}
+#dashboard .command-size::before {
+  content: '\2197';
+  margin-right: 6px;
+}
+#dashboard.command-expanded .command-size::before {
+  content: '\2199';
+}
+#dashboard .command-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (hover: hover) and (pointer: fine) {
+  #dashboard:not(.command-expanded) .holo.right:hover {
+    scale: 1.012;
+    border-color: #a5deff;
+  }
+  #dashboard:not(.command-expanded) .chart-frame {
+    cursor: zoom-in;
+  }
+}
+#dashboard .holo.right:where(:has(.navigation:not([hidden]))) {
+  height: min(59vh, 620px);
+  padding: clamp(10px, 1.1vw, 20px);
+}
+#dashboard .command-body:has(.navigation:not([hidden])) {
+  flex: 1;
+  overflow: hidden;
+}
+#dashboard .navigation:not([hidden]) {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template:
+    'title' auto 'chart' minmax(0, 0.95fr) 'status' auto 'places' minmax(0, 1fr)
+    'action' auto / minmax(0, 1fr);
+  gap: 6px;
+}
+#dashboard .navigation h3 {
+  grid-area: title;
+  margin: 0;
+}
+#dashboard .navigation .chart-frame {
+  grid-area: chart;
+  min-height: 0;
+}
+#dashboard .navigation .star-chart {
+  height: 100%;
+}
+#dashboard .navigation .destinations {
+  grid-area: places;
+  overflow: auto;
+  min-height: 0;
+}
+#dashboard .navigation .nav-status {
+  grid-area: status;
+  margin: 0;
+}
+#dashboard .navigation .engage {
+  grid-area: action;
+  margin: 0;
+}
+#dashboard.command-expanded .holo.right {
+  width: min(56vw, 1040px);
+  height: min(60vh, 650px);
+  max-height: 64vh;
+  z-index: 2;
+  transform: translateY(-50%);
+  padding: clamp(12px, 1.2vw, 24px);
+  background-color: #071727ee;
+}
+#dashboard.command-expanded .navigation:not([hidden]) {
+  grid-template:
+    'title title' auto 'chart places' minmax(0, 1fr) 'status action' auto /
+    minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 12px 16px;
+}
+#dashboard.command-expanded .navigation .nav-status {
+  align-self: center;
+}
+#dashboard.command-expanded .deck-projection-reticle,
+#dashboard.command-expanded .deck-projection-label {
+  opacity: 0;
+}
+@media (max-width: 1100px) {
+  #dashboard.command-expanded .holo.right {
+    width: 64vw;
+  }
+}
+@media (max-width: 700px) {
+  #dashboard .holo.right:where(:has(.navigation:not([hidden]))) {
+    width: min(80vw, 400px);
+  }
+  #dashboard.command-expanded .holo.right {
+    top: 58%;
+    right: 3vw;
+    width: 94vw;
+    height: 60dvh;
+    max-height: 60dvh;
+    min-height: 0;
+  }
+  #dashboard.command-expanded .navigation:not([hidden]) {
+    grid-template:
+      'title' auto 'chart' minmax(0, 1.05fr) 'status' auto 'places' minmax(0, 1fr)
+      'action' auto / minmax(0, 1fr);
+    gap: 5px;
+  }
+}
+#dashboard .holo.right:has(.navigation:not([hidden])) .command-size {
+  position: absolute;
+  top: clamp(10px, 1.1vw, 20px);
+  right: clamp(10px, 1.1vw, 20px);
+}
+#dashboard .navigation h3 {
+  min-height: 26px;
+  box-sizing: border-box;
+  padding-right: 90px;
+}
+#dashboard.command-expanded:where(:has(.tab-panel.ship:not([hidden]) .atmosphere:not([hidden])))
+  .holo.right {
+  width: min(75vw, 1500px);
+}
+@media (max-width: 1100px) {
+  #dashboard.command-expanded.logbook-active .holo.right,
+  #dashboard.command-expanded:where(:has(.tab-panel.ship:not([hidden]) .atmosphere:not([hidden])))
+    .holo.right {
+    width: 94vw;
+  }
+}
+
+#dashboard.command-expanded:has(.ship:not([hidden]) .atmosphere:not([hidden])) .deck-processes {
+  opacity: 0;
+}
+@media (min-width: 701px) {
+  #dashboard.command-expanded .navigation .destination {
+    padding: 12px;
+    margin-bottom: 8px;
+  }
+  #dashboard.command-expanded .navigation .dest-name {
+    font-size: 15px;
+  }
+  #dashboard.command-expanded .navigation .dest-blurb {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  #dashboard.command-expanded .navigation .engage {
+    min-height: 42px;
   }
 }

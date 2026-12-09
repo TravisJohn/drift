@@ -1,0 +1,29 @@
+{
+  "voice": {
+    "id": "ndrVCLEiGEt2sN97W71J",
+    "name": "Drift",
+    "role": "Optional welcome / guided landing briefing"
+  },
+  "model": "eleven_multilingual_v2",
+  "flowId": "IywOAecMJaPG6n2g0BuU",
+  "reviewUrl": "https://elevenlabs.io/app/flows/IywOAecMJaPG6n2g0BuU",
+  "nodeId": "6k7HzA52r8BJeFNRn0SE",
+  "sessionIds": ["H1hnc2cFOiFH6ES8nt1B", "Wif6PY1knbfo1PniZCjL"],
+  "takes": ["casw5NDLK5enqW2b1oMg", "owXiGIl5EzI3NUM8SjMF"],
+  "script": "Welcome aboard the Drift.\nThe crew is asleep, but the ship is in your care.\n\nExplore as the maintenance drone on watch. At the command deck, choose a destination and let autopilot carry you.\n\nVisit the learning lab, keep a traveller's log, or dim the lights and tune in to the radio.\n\nTake your time. Make yourself at home.",
+  "integrated": true,
+  "intercomPreview": {
+    "sourceTake": "casw5NDLK5enqW2b1oMg",
+    "tempo": 0.85,
+    "pitchPreserved": true,
+    "processing": "240–3800 Hz speaker band, gentle compression, subtle 38 ms room reflection, loudness normalization",
+    "durationSeconds": 25.486,
+    "libraryFileId": "libfile_20f62ada15048191ba878d2c19874298",
+    "additionalGenerationCredits": 0,
+    "integrated": false
+  },
+  "selectedTake": "casw5NDLK5enqW2b1oMg",
+  "integratedAsset": "src/audio/announcements/drift-welcome.mp3",
+  "integratedDurationSeconds": 21.640998,
+  "variant": "Original ElevenLabs recording; no additional DSP or tempo change"
+}

@@ -73,8 +73,6 @@ export interface PlayerShip {
   missileCooldown: number;
   /** Simulation time of the last hit (shields wait before recharging). */
   lastDamageAt: number;
-  /** Seconds until a rock can scrape the hull again. */
-  rockCooldown: number;
 }
 
 export interface Raider {
@@ -133,6 +131,7 @@ export interface LockState {
 }
 
 export type CombatPhase = 'fighting' | 'wavePause' | 'won' | 'lost';
+export type CombatLossReason = 'damage' | 'collision';
 
 export type CombatEvent =
   | { readonly type: 'waveStarted'; readonly wave: number; readonly count: number }
@@ -156,13 +155,14 @@ export type CombatEvent =
       readonly hullCritical: boolean;
     }
   | { readonly type: 'won'; readonly score: number }
-  | { readonly type: 'lost'; readonly score: number };
+  | { readonly type: 'lost'; readonly score: number; readonly reason?: CombatLossReason };
 
 export type CombatEventType = CombatEvent['type'];
 
 /** Read-only view of the fight, for drawing and the readouts. */
 export interface CombatSnapshot {
   readonly phase: CombatPhase;
+  readonly lossReason: CombatLossReason | null;
   readonly difficulty: DifficultyId;
   readonly time: number;
   readonly wave: number;

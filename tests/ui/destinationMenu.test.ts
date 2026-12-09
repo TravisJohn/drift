@@ -22,9 +22,9 @@ describe('DestinationMenu', () => {
     openWith();
     const items = document.querySelectorAll('#menu .item');
     expect(items).toHaveLength(3);
-    expect(items[2]?.textContent).toContain('ETA 60s');
+    expect(items[2]?.textContent).toContain('ETA 65s');
     expect(items[0]?.textContent).toContain('Aurelia');
-    expect(items[0]?.textContent).toContain('ETA 100s');
+    expect(items[0]?.textContent).toContain('ETA 105s');
   });
 
   it('the first item starts selected; arrows move the selection and wrap', () => {

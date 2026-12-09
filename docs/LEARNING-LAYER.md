@@ -1,5 +1,11 @@
 # Learning layer - status and how to continue
 
+Experiment update, 8 December 2026: this copy also registers the approved
+dbt coding workspace. Training offers both modules, while the physical lab
+terminal opens dbt. `?learning` retains direct chart access. See
+[DBT-LAB.md](DBT-LAB.md) for the new presentation, local checks and draft storage.
+The chart-specific notes below describe the existing archive.
+
 DRIFT started as an experiment in whether a calm space game could be a way
 to study (see [PRD.md](../PRD.md), section 1). The game side is playable.
 **The Visual Learning Lab now contains ten navigable chart lessons.**

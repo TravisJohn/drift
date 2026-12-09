@@ -1,0 +1,39 @@
+{
+  "voice": {
+    "id": "NoiYxL9g25M4orC8Q0ls",
+    "name": "Vector - Tec Voice"
+  },
+  "model": "eleven_multilingual_v2",
+  "reviewFlow": "https://elevenlabs.io/app/flows/aIjWdC2DSyUYfrr1WRQN",
+  "integrated": true,
+  "arrival": [
+    {
+      "id": "anchorage",
+      "name": "Anchorage Point",
+      "text": "Warp exit complete. Arrival confirmed at Anchorage Point.\nQuiet moorings ahead. Holding position.\nWelcome back, traveller.",
+      "nodeId": "Vs4E6bADnjHWw81jSw6S",
+      "takes": ["MUM2NkDy0EP2YTX23thl", "BiFbDRy5ucNaaWboMjo5"]
+    },
+    {
+      "id": "aurelia",
+      "name": "Aurelia",
+      "text": "Warp exit complete. Arrival confirmed at Aurelia.\nThe ice giant's pale rings are in view.\nHolding position for the survey.",
+      "nodeId": "GCuBkC1dT2YfgpPWcKZC",
+      "takes": ["KPoRLlDMxYTfqQAINHVE", "nK5S5zRezyYPgEuZyOoJ"]
+    },
+    {
+      "id": "cinder",
+      "name": "Cinder",
+      "text": "Warp exit complete. Arrival confirmed at Cinder.\nRed star and asteroid field in view.\nHolding position. Warp drive on standby.",
+      "nodeId": "bYwVtStkaCcjhpo1WYM4",
+      "takes": ["WigTxUcB87nH9nOmAgNm", "SWeA6SGEdlIo3Mj4GHGM"]
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper Station",
+      "text": "Warp exit complete. Arrival confirmed at Vesper Station.\nThe relay is still transmitting a distress beacon.\nHolding position. Awaiting your instructions.",
+      "nodeId": "8ZRIyRg0Ib3NpbGwgbOF",
+      "takes": ["htQW5FUW5R3RcSnhBlag", "boqFScQOvQFoOy2kRp24"]
+    }
+  ]
+}

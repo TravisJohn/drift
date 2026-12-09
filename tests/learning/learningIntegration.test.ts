@@ -5,6 +5,7 @@ import { EventBus } from '../../src/core/events';
 import { PlayerMode } from '../../src/state/playerMode';
 import { PuzzleRegistry } from '../../src/learning/puzzleRegistry';
 import { VisualLearningLab } from '../../src/learning/visualLearningLab';
+import { DbtLab } from '../../src/learning/dbtLab';
 import { PuzzleOverlay } from '../../src/ui/puzzleOverlay';
 
 // Exercise the real game entry/exit wiring without requiring a WebGL/audio
@@ -12,6 +13,7 @@ import { PuzzleOverlay } from '../../src/ui/puzzleOverlay';
 function terminalHarness() {
   const puzzles = new PuzzleRegistry();
   puzzles.register(new VisualLearningLab());
+  puzzles.register(new DbtLab(null));
   const overlay = new PuzzleOverlay();
   const mode = new PlayerMode();
   const camera = new THREE.PerspectiveCamera();
@@ -43,6 +45,7 @@ function terminalHarness() {
       shipState: { phase: 'docked', locationId: 'anchorage' },
       progress: { snapshot: { companions: [] } },
       interaction: { clear: () => null },
+      input: { release: vi.fn() },
       hud: { setPrompt: vi.fn() },
       narrative: { trigger: vi.fn() },
     },
@@ -60,6 +63,7 @@ describe('learning station game integration', () => {
     vi.useFakeTimers();
     const { game, overlay, mode, audio } = terminalHarness();
     game.openTerminal('terminal-lab');
+    expect(game.input.release).toHaveBeenCalledOnce();
     expect(mode.mode).toBe('atTerminal');
     expect(game.terminalView).not.toBeNull();
     expect(document.querySelector('#puzzle h2')!.textContent).toBe('Visual Learning Lab');
@@ -80,6 +84,21 @@ describe('learning station game integration', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
     expect(mode.mode).toBe('roaming');
     expect(overlay.isOpen).toBe(false);
+  });
+
+  it('opens dbt over the live ship and returns to roaming without touching audio', () => {
+    vi.useFakeTimers();
+    const { game, overlay, mode, audio } = terminalHarness();
+    game.openTerminal('dashboard', 'dbt-lab');
+    expect(mode.mode).toBe('atTerminal');
+    expect(document.querySelector('.coding-location')!.textContent).toContain('ANCHORAGE POINT');
+    expect(document.querySelector('textarea')).not.toBeNull();
+    document.querySelector<HTMLButtonElement>('.coding-close')!.click();
+    expect(mode.mode).toBe('roaming');
+    expect(overlay.isOpen).toBe(false);
+    vi.advanceTimersByTime(0);
+    expect(vi.getTimerCount()).toBe(0);
+    for (const action of Object.values(audio)) expect(action).not.toHaveBeenCalled();
   });
 
   it('refreshes actual ship and drone readings, then tears down polling and signal timers', () => {

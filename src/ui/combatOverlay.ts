@@ -18,8 +18,8 @@
  * and the ship glides back to straight on release. Left click or Space fires; right click or R launches a
  * missile once locked; Shift boosts while held (hard toward the drift if
  * one is set, else forward; the boost bar runs down); Esc or P pauses (Q there
- * retreats). Hiding the page (another tab, minimised) pauses too; losing
- * focus only lets go of held keys.
+ * retreats). Play/Resume explicitly captures the mouse; Escape releases it.
+ * Hiding the page or losing focus pauses and clears held inputs.
  */
 import { gameConfig } from '../config/gameConfig';
 import { ChaseRenderer } from '../combat/chaseRenderer';
@@ -43,6 +43,8 @@ import {
 import { type Vec2, vec2 } from '../combat/vec2';
 import { CombatVoice, momentFor } from '../content/combatLines';
 import { el } from './dashboard/panel';
+import { CombatPreferences, COMBAT_DEFAULTS } from '../state/combatPreferences';
+import { boundAim, moveAim } from '../combat/aimPointer';
 
 export type CombatOutcome = 'won' | 'lost' | 'retreated';
 
@@ -153,6 +155,16 @@ export class CombatOverlay {
   private readoutTimer = 0;
   private pendingEvents: CombatEvent[] = [];
   private lastFrameAt: number | null = null;
+  private readonly preferences = new CombatPreferences();
+  private inputMode: 'locked' | 'free' | null = null;
+  private aimReady = false;
+  private viewport = { width: 1, height: 1 };
+  private capturePending = false;
+  private captureEpoch = 0;
+  private captureTimer: number | undefined;
+  private fullscreenWasOurs = false;
+  private hasPlayed = false;
+  private inputStatus: HTMLDivElement | null = null;
 
   constructor(private readonly options: CombatOverlayOptions) {}
 
@@ -185,6 +197,8 @@ export class CombatOverlay {
     this.root = el('div');
     this.root.id = 'combat';
     this.canvas = el('canvas', 'scope');
+    this.canvas.tabIndex = -1;
+    this.canvas.setAttribute('aria-label', 'Combat play area');
     const context = this.canvas.getContext('2d');
     if (!context) {
       this.root = null;
@@ -195,12 +209,15 @@ export class CombatOverlay {
     this.chaseView = new ChaseRenderer(context);
     this.readouts = this.buildReadouts();
     this.hint = el('div', 'hint');
+    this.inputStatus = el('div', 'input-status');
+    this.inputStatus.setAttribute('role', 'status');
     this.root.append(
       this.canvas,
       this.readouts.status,
       this.buildMeters(),
       this.readouts.line,
       this.hint,
+      this.inputStatus,
     );
     this.showView(this.viewId);
     parent.appendChild(this.root);
@@ -210,7 +227,11 @@ export class CombatOverlay {
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     window.addEventListener('resize', this.onResize);
-    this.canvas.addEventListener('mousemove', this.onMouseMove);
+    document.addEventListener('mousemove', this.onMouseMove);
+    document.addEventListener('pointerlockchange', this.onPointerLockChange);
+    document.addEventListener('pointerlockerror', this.onPointerLockError);
+    document.addEventListener('fullscreenchange', this.onFullscreenChange);
+    this.canvas.addEventListener('mouseleave', this.onMouseLeave);
     this.canvas.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mouseup', this.onMouseUp);
     this.canvas.addEventListener('contextmenu', this.onContextMenu);
@@ -220,13 +241,23 @@ export class CombatOverlay {
 
   /** Tear everything down without telling anyone (the caller knows). */
   close(): void {
+    this.releaseCapture();
+    const root = this.root;
+    this.fullscreenWasOurs = false;
+    if (root && document.fullscreenElement === root && document.exitFullscreen) {
+      void document.exitFullscreen().catch(() => undefined);
+    }
     document.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('mouseup', this.onMouseUp);
-    this.canvas?.removeEventListener('mousemove', this.onMouseMove);
+    document.removeEventListener('mousemove', this.onMouseMove);
+    document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.onPointerLockError);
+    document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    this.canvas?.removeEventListener('mouseleave', this.onMouseLeave);
     this.canvas?.removeEventListener('mousedown', this.onMouseDown);
     this.canvas?.removeEventListener('contextmenu', this.onContextMenu);
     this.root?.remove();
@@ -240,6 +271,7 @@ export class CombatOverlay {
     this.callbacks = null;
     this.readouts = null;
     this.dialog = null;
+    this.inputStatus = null;
     this.clearInput();
   }
 
@@ -252,9 +284,13 @@ export class CombatOverlay {
     this.strafeSteps = 0;
     this.handle(events);
 
+    if (this.sim.isOver && (this.inputMode || this.capturePending)) this.releaseCapture();
+
     if (this.sim.isOver && !this.resultsShown) {
       this.overFor += dt;
-      if (this.overFor >= (this.options.resultsDelay ?? 1.6)) this.showResults();
+      const delay =
+        this.options.resultsDelay ?? (this.sim.snapshot.lossReason === 'collision' ? 0.35 : 1.6);
+      if (this.overFor >= delay) this.showResults();
     }
     this.lineLeft = Math.max(0, this.lineLeft - dt);
     if (this.lineLeft === 0 && this.readouts) this.readouts.line.classList.remove('show');
@@ -284,6 +320,7 @@ export class CombatOverlay {
     if (this.hint) this.hint.textContent = HINTS[id];
     // Effects already in flight belong to the old view.
     this.pendingEvents = [];
+    this.reframePointer();
   }
 
   private activeView(): CombatView | null {
@@ -294,15 +331,17 @@ export class CombatOverlay {
 
   /** What the pilot's hands are doing, for the views to show. */
   private pilot(): PilotState {
-    return { pointer: this.pointer };
+    return { pointer: this.pointer, reticleScale: this.preferences.snapshot.reticleScale };
   }
 
   // --- The fight ---
 
   private startFight(): void {
+    this.releaseCapture();
     this.sim = new CombatSim(this.difficulty, this.options.random ?? Math.random);
     this.voice = new CombatVoice();
-    this.paused = false;
+    this.paused = true;
+    this.hasPlayed = false;
     this.overFor = 0;
     this.resultsShown = false;
     this.lastFrameAt = null;
@@ -311,6 +350,8 @@ export class CombatOverlay {
     this.clearInput();
     this.handle(this.sim.begin());
     this.refreshReadouts();
+    this.reframePointer();
+    this.showPlayDialog();
   }
 
   private handle(events: readonly CombatEvent[]): void {
@@ -352,7 +393,7 @@ export class CombatOverlay {
   /** Where the pointer asks the guns to point, as the active view reads it. */
   private aimAngle(): number | null {
     const view = this.activeView();
-    if (!this.pointer || !this.sim || !view) return null;
+    if (!this.aimReady || !this.pointer || !this.sim || !view) return null;
     return view.aimAt(this.pointer, this.sim.snapshot);
   }
 
@@ -360,31 +401,274 @@ export class CombatOverlay {
 
   private togglePause(): void {
     if (!this.sim || this.sim.isOver) return;
-    this.paused = !this.paused;
+    if (this.paused && !this.capturePending) return;
+    this.paused = true;
+    this.releaseCapture();
     this.clearInput();
-    if (this.paused) {
-      this.showDialog('Paused', 'The raiders hold position while you think.', [
-        ['Resume', 'Esc', () => this.togglePause()],
-        ['Retreat to the deck', 'Q', () => this.leave('retreated')],
+    this.lastFrameAt = null;
+    if (this.inputStatus) this.inputStatus.textContent = 'Paused / Choose Resume to play again';
+    this.showPlayDialog();
+  }
+
+  /** A deliberate Play/Resume action is required after release. */
+  private showPlayDialog(detail?: string): void {
+    const lockAvailable = typeof this.canvas?.requestPointerLock === 'function';
+    const actions: [string, string, () => void][] = [];
+    if (lockAvailable)
+      actions.push([
+        this.hasPlayed ? 'Resume' : 'Play',
+        'Lock mouse',
+        () => this.requestPlay(false),
       ]);
-    } else {
-      this.hideDialog();
+    if (typeof this.root?.requestFullscreen === 'function')
+      actions.push([
+        'Play fullscreen',
+        '',
+        () => {
+          if (lockAvailable) this.requestPlay(true);
+          else {
+            this.playFree();
+            this.requestFullscreen();
+          }
+        },
+      ]);
+    actions.push(
+      ['Play with free cursor', '', () => this.playFree()],
+      ['Retreat to the deck', 'Q', () => this.leave('retreated')],
+    );
+    this.showDialog(
+      this.hasPlayed ? 'Paused' : 'Ready to fly',
+      detail ??
+        (lockAvailable
+          ? 'Play locks the mouse inside the game. Esc pauses and releases it.'
+          : 'Mouse lock is unavailable here. Free-cursor play pauses when the mouse leaves the view.'),
+      actions,
+    );
+    this.buildControlSettings();
+    this.dialog?.append(
+      el(
+        'p',
+        '',
+        'Avoid the solid asteroids. Hull contact ends this drill, even with full shields. Dim distant debris is scenery.',
+      ),
+    );
+    this.dialog?.querySelector<HTMLButtonElement>('button')?.focus();
+  }
+
+  private buildControlSettings(): void {
+    if (!this.dialog) return;
+    const field = el('fieldset', 'combat-control-settings');
+    field.append(el('legend', '', 'Aim controls'));
+    const controls: {
+      input: HTMLInputElement;
+      output: HTMLOutputElement;
+      key: 'sensitivity' | 'reticleScale';
+    }[] = [];
+    for (const [key, label, min, max] of [
+      ['sensitivity', 'Locked mouse sensitivity', 0.2, 1.5],
+      ['reticleScale', 'Reticle size', 0.8, 1.8],
+    ] as const) {
+      const row = el('label');
+      row.htmlFor = `combat-${key}`;
+      const input = el('input');
+      input.id = `combat-${key}`;
+      input.type = 'range';
+      input.min = String(min);
+      input.max = String(max);
+      input.step = '.05';
+      input.value = String(this.preferences.snapshot[key]);
+      const output = el('output');
+      output.setAttribute('for', input.id);
+      output.value = `${Math.round(this.preferences.snapshot[key] * 100)}%`;
+      input.addEventListener('input', () => {
+        this.preferences.change({ [key]: input.valueAsNumber });
+        output.value = `${Math.round(this.preferences.snapshot[key] * 100)}%`;
+      });
+      row.append(el('span', '', label), input, output);
+      field.append(row);
+      controls.push({ input, output, key });
+    }
+    const reset = el('button', 'reset-controls', 'Restore defaults');
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      this.preferences.reset();
+      for (const c of controls) {
+        c.input.value = String(COMBAT_DEFAULTS[c.key]);
+        c.output.value = `${Math.round(COMBAT_DEFAULTS[c.key] * 100)}%`;
+      }
+    });
+    field.append(reset);
+    this.dialog.append(field);
+  }
+
+  private requestPlay(fullscreen: boolean): void {
+    const canvas = this.canvas;
+    if (
+      !canvas ||
+      !this.sim ||
+      this.sim.isOver ||
+      this.capturePending ||
+      document.visibilityState === 'hidden'
+    )
+      return;
+    this.clearInput();
+    this.capturePending = true;
+    const epoch = ++this.captureEpoch;
+    if (this.inputStatus) this.inputStatus.textContent = 'Requesting mouse lock…';
+    this.captureTimer = window.setTimeout(() => {
+      if (this.capturePending && epoch === this.captureEpoch) this.captureFailed();
+    }, 6000);
+    try {
+      // Request both synchronously from the gesture; old pointer-lock APIs return void.
+      const request: Promise<void> | void = canvas.requestPointerLock();
+      void Promise.resolve(request)
+        .then(() => {
+          if (epoch !== this.captureEpoch || this.canvas !== canvas) {
+            if (
+              document.pointerLockElement === canvas &&
+              (this.canvas !== canvas || (!this.capturePending && this.inputMode !== 'locked'))
+            )
+              document.exitPointerLock();
+            return;
+          }
+          if (document.pointerLockElement === canvas && this.capturePending) this.finishCapture();
+        })
+        .catch(() => {
+          if (epoch === this.captureEpoch && this.capturePending) this.captureFailed();
+        });
+      if (fullscreen) this.requestFullscreen();
+    } catch {
+      this.captureFailed();
     }
   }
 
+  private requestFullscreen(): void {
+    const root = this.root;
+    if (!root || !root.requestFullscreen || document.fullscreenElement === root) return;
+    try {
+      void root
+        .requestFullscreen()
+        .then(() => {
+          if (this.root !== root && document.fullscreenElement === root)
+            void document.exitFullscreen().catch(() => undefined);
+        })
+        .catch(() => {
+          if (this.root === root && this.inputStatus)
+            this.inputStatus.textContent =
+              'Fullscreen unavailable. The game remains in this window.';
+        });
+    } catch {
+      if (this.inputStatus)
+        this.inputStatus.textContent = 'Fullscreen unavailable. The game remains in this window.';
+    }
+  }
+
+  private finishCapture(): void {
+    if (!this.capturePending || document.visibilityState === 'hidden') {
+      this.releaseCapture();
+      return;
+    }
+    window.clearTimeout(this.captureTimer);
+    this.captureTimer = undefined;
+    this.capturePending = false;
+    this.inputMode = 'locked';
+    this.paused = false;
+    this.hasPlayed = true;
+    this.clearInput();
+    this.aimReady = false;
+    this.lastFrameAt = null;
+    this.root?.classList.add('mouse-locked');
+    this.hideDialog();
+    this.canvas?.focus();
+    if (this.inputStatus)
+      this.inputStatus.textContent = 'Mouse locked / Esc releases and pauses / P settings';
+  }
+
+  private playFree(): void {
+    if (!this.sim || this.sim.isOver || document.visibilityState === 'hidden') return;
+    this.releaseCapture();
+    this.inputMode = 'free';
+    this.paused = false;
+    this.hasPlayed = true;
+    this.clearInput();
+    this.aimReady = false;
+    this.lastFrameAt = null;
+    this.hideDialog();
+    this.canvas?.focus();
+    if (this.inputStatus)
+      this.inputStatus.textContent = 'Free cursor / Leaving the view pauses play / Esc pause';
+  }
+
+  private captureFailed(): void {
+    this.releaseCapture();
+    this.paused = true;
+    this.clearInput();
+    if (this.inputStatus) this.inputStatus.textContent = 'Mouse lock was not granted.';
+    this.showPlayDialog('Mouse lock was not granted. Try Play again, or choose free-cursor play.');
+  }
+
+  private releaseCapture(): void {
+    this.captureEpoch++;
+    this.capturePending = false;
+    window.clearTimeout(this.captureTimer);
+    this.captureTimer = undefined;
+    this.inputMode = null;
+    this.clearInput();
+    this.root?.classList.remove('mouse-locked');
+    if (this.canvas && document.pointerLockElement === this.canvas && document.exitPointerLock)
+      document.exitPointerLock();
+  }
+
+  private reframePointer(): void {
+    const view = this.activeView();
+    if (this.sim && view) {
+      view.draw(this.sim.snapshot, 0, this.pilot());
+      this.pointer = boundAim(
+        view.pointerForAim?.(this.sim.snapshot) ??
+          vec2(this.viewport.width / 2, this.viewport.height * 0.3),
+        this.viewport.width,
+        this.viewport.height,
+      );
+    }
+    this.aimReady = false;
+  }
+
+  private readonly onPointerLockChange = (): void => {
+    if (this.canvas && document.pointerLockElement === this.canvas) {
+      if (this.capturePending) this.finishCapture();
+      else if (this.inputMode !== 'locked' || this.paused) this.releaseCapture();
+    } else if (this.inputMode === 'locked' || this.capturePending) this.togglePause();
+  };
+  private readonly onPointerLockError = (): void => {
+    if (this.capturePending) this.captureFailed();
+  };
+  private readonly onFullscreenChange = (): void => {
+    const ours = this.root !== null && document.fullscreenElement === this.root;
+    const lost = this.fullscreenWasOurs && !ours;
+    this.fullscreenWasOurs = ours;
+    if (lost) this.togglePause();
+    this.onResize();
+  };
+  private readonly onMouseLeave = (): void => {
+    if (this.inputMode === 'free') this.togglePause();
+  };
+
   private showResults(): void {
     if (!this.sim) return;
+    this.releaseCapture();
     this.resultsShown = true;
-    const { phase, score, kills } = this.sim.snapshot;
+    const { phase, score, kills, lossReason } = this.sim.snapshot;
     const won = phase === 'won';
+    const collision = lossReason === 'collision';
     this.showDialog(
-      won ? 'Sector clear' : 'Ship lost',
-      `${kills} raiders destroyed · score ${score}`,
+      won ? 'Sector clear' : collision ? 'Collision — Ship lost' : 'Ship lost',
+      `${collision ? 'Asteroid contact ended the drill. ' : ''}${kills} raiders destroyed · score ${score}`,
       [
-        ['Fight again', 'Enter', () => this.startFight()],
-        ['Back to the deck', 'Esc', () => this.leave(won ? 'won' : 'lost')],
+        [collision ? 'Retry' : 'Fight again', 'Enter', () => this.startFight()],
+        ['Return to deck', 'Esc', () => this.leave(won ? 'won' : 'lost')],
       ],
     );
+    this.dialog?.querySelector<HTMLButtonElement>('button')?.focus();
   }
 
   private showDialog(
@@ -395,7 +679,12 @@ export class CombatOverlay {
     this.hideDialog();
     if (!this.root) return;
     this.dialog = el('div', 'dialog');
-    this.dialog.append(el('h2', '', title), el('p', '', detail));
+    this.dialog.setAttribute('role', 'dialog');
+    this.dialog.setAttribute('aria-modal', 'true');
+    const heading = el('h2', '', title);
+    heading.id = 'combat-dialog-title';
+    this.dialog.setAttribute('aria-labelledby', heading.id);
+    this.dialog.append(heading, el('p', '', detail));
     const row = el('div', 'actions');
     for (const [label, key, action] of actions) {
       const button = el('button', '', label);
@@ -490,6 +779,27 @@ export class CombatOverlay {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    event.stopPropagation();
+    if (this.dialog && event.code === 'Tab') {
+      const controls = Array.from(this.dialog.querySelectorAll<HTMLElement>('button, input'));
+      const first = controls[0],
+        last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+      return;
+    }
+    if (
+      event.code !== 'Escape' &&
+      event.target instanceof HTMLElement &&
+      (event.target.closest('input, select, textarea') ||
+        (event.target.closest('button') && ['Space', 'Enter'].includes(event.code)))
+    )
+      return;
     if (SWALLOW.has(event.code)) event.preventDefault();
     if (event.repeat) return;
     if (this.resultsShown) {
@@ -499,13 +809,13 @@ export class CombatOverlay {
       return;
     }
     if (event.code === 'Escape' || event.code === 'KeyP') {
-      event.preventDefault();
+      // Escape must retain the browser's own fullscreen/pointer-lock escape route.
+      if (event.code !== 'Escape') event.preventDefault();
       this.togglePause();
       return;
     }
     if (this.paused) {
       if (event.code === 'KeyQ') this.leave('retreated');
-      else if (event.code === 'Enter') this.togglePause();
       return;
     }
     if (event.code === 'KeyC') {
@@ -522,12 +832,39 @@ export class CombatOverlay {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
+    event.stopPropagation();
     this.keys.delete(event.code);
   };
 
   private readonly onMouseMove = (event: MouseEvent): void => {
+    if (this.paused || this.sim?.isOver || !this.inputMode) return;
+    if (this.inputMode === 'locked') {
+      if (document.pointerLockElement !== this.canvas) {
+        this.togglePause();
+        return;
+      }
+      const dx = event.movementX,
+        dy = event.movementY;
+      if ((!Number.isFinite(dx) || dx === 0) && (!Number.isFinite(dy) || dy === 0)) return;
+      this.pointer = moveAim(
+        this.pointer ?? vec2(this.viewport.width / 2, this.viewport.height * 0.3),
+        dx,
+        isFlightView(this.viewId) ? 0 : dy,
+        this.viewport.width,
+        this.viewport.height,
+        this.preferences.snapshot.sensitivity,
+      );
+      this.aimReady = true;
+      return;
+    }
+    if (event.target !== this.canvas) return;
     const rect = this.canvas?.getBoundingClientRect();
-    this.pointer = vec2(event.clientX - (rect?.left ?? 0), event.clientY - (rect?.top ?? 0));
+    this.pointer = boundAim(
+      vec2(event.clientX - (rect?.left ?? 0), event.clientY - (rect?.top ?? 0)),
+      this.viewport.width,
+      this.viewport.height,
+    );
+    this.aimReady = true;
   };
 
   private readonly onMouseDown = (event: MouseEvent): void => {
@@ -545,20 +882,16 @@ export class CombatOverlay {
     event.preventDefault();
   };
 
-  /**
-   * Losing focus only lets go of the controls (a key released elsewhere
-   * never reaches us, so it would stay "held"). It does not pause: focus
-   * can flicker away without the player doing anything (the author saw
-   * random pauses on engaging, playing in an app's embedded browser).
-   */
+  /** Focus loss pauses before stray held controls can affect the fight. */
   private readonly onBlur = (): void => {
     this.clearInput();
+    this.togglePause();
   };
 
   /** The page actually going out of sight (minimised, another tab) pauses. */
   private readonly onVisibilityChange = (): void => {
     if (document.visibilityState !== 'hidden') return;
-    if (!this.paused && this.sim && !this.sim.isOver) this.togglePause();
+    if ((!this.paused || this.capturePending) && this.sim && !this.sim.isOver) this.togglePause();
     this.clearInput();
   };
 
@@ -567,10 +900,12 @@ export class CombatOverlay {
     const ratio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
     const width = window.innerWidth;
     const height = window.innerHeight;
+    this.viewport = { width, height };
     this.canvas.width = Math.round(width * ratio);
     this.canvas.height = Math.round(height * ratio);
     for (const view of [this.tacticalView, this.cockpitView, this.chaseView]) {
       view?.resize(width, height, ratio);
     }
+    this.reframePointer();
   };
 }

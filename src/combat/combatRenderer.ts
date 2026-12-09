@@ -23,7 +23,9 @@ import {
   type Rock,
   type Shot,
 } from './combatTypes';
-import type { CombatView } from './combatView';
+import type { CombatView, PilotState } from './combatView';
+import { drawAimReticle } from './aimReticle';
+import { rockContour } from './rockCollision';
 import { drawHoloMap } from './holoMap';
 import { type Vec2, add, angleOf, fromAngle, length, scale, sub, vec2 } from './vec2';
 
@@ -97,6 +99,14 @@ export class CombatRenderer implements CombatView {
     return angleOf(toward);
   }
 
+  pointerForAim(view: CombatSnapshot): Vec2 {
+    const r = Math.min(this.width, this.height) * 0.24;
+    return vec2(
+      this.width / 2 + Math.cos(view.player.aim) * r,
+      this.height / 2 + Math.sin(view.player.aim) * r,
+    );
+  }
+
   /** Turn this step's events into sparks, explosions and flashes. */
   react(events: readonly CombatEvent[]): void {
     for (const e of events) {
@@ -111,7 +121,7 @@ export class CombatRenderer implements CombatView {
   }
 
   /** Draw one frame. `dt` moves the visual-only effects. */
-  draw(view: CombatSnapshot, dt: number): void {
+  draw(view: CombatSnapshot, dt: number, pilot?: PilotState): void {
     this.camera = view.player.pos;
     this.updateParticles(dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
@@ -134,6 +144,13 @@ export class CombatRenderer implements CombatView {
     this.drawEdgeArrows(view);
     this.drawMap(view);
     if (this.hitFlash > 0) this.drawHitFlash();
+    if (view.phase !== 'lost')
+      drawAimReticle(
+        c,
+        pilot?.pointer ?? this.pointerForAim(view),
+        view.lock.progress,
+        pilot?.reticleScale ?? 1.25,
+      );
   }
 
   // --- Background ---
@@ -166,10 +183,11 @@ export class CombatRenderer implements CombatView {
     const r = rock.radius * this.zoom;
     if (!this.onScreen(at, r)) return;
     c.beginPath();
-    rock.outline.forEach((k, i) => {
-      const a = rock.angle + (i / rock.outline.length) * Math.PI * 2;
-      const x = at.x + Math.cos(a) * r * k;
-      const y = at.y + Math.sin(a) * r * k;
+    const cos = Math.cos(rock.angle),
+      sin = Math.sin(rock.angle);
+    rockContour(rock.outline).forEach((p, i) => {
+      const x = at.x + (p.x * cos - p.y * sin) * r;
+      const y = at.y + (p.x * sin + p.y * cos) * r;
       if (i === 0) c.moveTo(x, y);
       else c.lineTo(x, y);
     });

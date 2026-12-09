@@ -86,29 +86,22 @@ const NEBULA_FRAGMENT = /* glsl */ `
 
   void main() {
     vec3 dir = normalize(vDirection);
-    // 1 on the galactic plane, falling off toward the poles.
-    float latitude = dot(dir, uPole);
-    float band = exp(-pow(latitude / 0.3, 2.0));
-
-    float shape = fbm(dir * 2.3 + 11.0);
-    float detail = fbm(dir * 5.2 - 3.0);
-    float clouds = smoothstep(0.42, 0.8, shape * 0.75 + detail * 0.35);
-
-    vec3 teal = vec3(0.07, 0.2, 0.34);
-    vec3 violet = vec3(0.19, 0.1, 0.3);
-    vec3 amber = vec3(0.36, 0.19, 0.1);
-    vec3 tint = mix(teal, violet, smoothstep(0.35, 0.7, detail));
-    tint = mix(tint, amber, smoothstep(0.55, 0.85, fbm(dir * 3.1 + 40.0)) * 0.55);
-
-    // Clouds live mostly in the band, with a little everywhere else.
-    vec3 color = tint * clouds * (0.18 + 0.82 * band) * uIntensity;
-    // The unresolved glow of the band itself, cut by dark dust lanes.
-    float lanes = smoothstep(0.48, 0.74, fbm(dir * 6.5 + 7.0));
-    color += vec3(0.5, 0.56, 0.72) * band * (0.035 + 0.06 * detail) * (1.0 - 0.75 * lanes);
-    color *= 1.0 - 0.45 * lanes * band;
-
-    // A whisper of noise hides banding in the dark gradients.
-    color += (hash(vec3(gl_FragCoord.xy, 1.0)) - 0.5) / 255.0;
+    // Sample in direction space so the dust continues across cube-face edges.
+    float billows = fbm(dir * 4.0 + 9.0);
+    float grains = fbm(dir * 30.0 - 3.0);
+    float knots = noise(dir * 8.0 + 21.0);
+    float latitude = dot(dir, uPole) + 0.105 * (billows - 0.5);
+    float width = mix(0.075, 0.19, billows);
+    float band = exp(-0.5 * latitude * latitude / (width * width));
+    float ridge = latitude + 0.09 * (knots - 0.5) + 0.034 * (grains - 0.5);
+    float rift = exp(-ridge * ridge / 0.00032);
+    float offset = (ridge - 0.055 + 0.025 * billows) * 68.0;
+    float secondRift = exp(-offset * offset);
+    float dust = (1.0 - 0.83 * rift) * (1.0 - 0.45 * secondRift);
+    float density = smoothstep(0.24, 0.77, 0.60 * billows + 0.40 * grains);
+    vec3 tint = mix(vec3(0.031, 0.045, 0.068), vec3(0.060, 0.049, 0.073), knots);
+    vec3 color = vec3(0.0017, 0.0027, 0.0046)
+               + uIntensity * band * dust * (0.09 + density * density) * tint;
     gl_FragColor = vec4(max(color, 0.0), 1.0);
   }
 `;
@@ -153,7 +146,7 @@ export class SkyDome {
       positions,
       createStarAttributes(cfg.starCount, cfg.starMinSize, cfg.starMaxSize, random),
     );
-    this.starMaterial = createStarMaterial();
+    this.starMaterial = createStarMaterial('distant');
     const stars = new THREE.Points(this.starGeometry, this.starMaterial);
     stars.renderOrder = -1;
 
@@ -186,12 +179,13 @@ export class SkyDome {
     return this.baked.texture;
   }
 
-  setProjectionScale(scale: number): void {
-    this.starMaterial.uniforms.uProjectionScale!.value = scale;
+  setStarVisibility(opacity: number): void {
+    this.starMaterial.uniforms.uOpacity!.value = opacity;
+    this.group.visible = opacity > 0;
   }
 
-  update(elapsed: number): void {
-    this.starMaterial.uniforms.uTime!.value = elapsed;
+  setProjectionScale(scale: number): void {
+    this.starMaterial.uniforms.uProjectionScale!.value = scale;
   }
 
   dispose(): void {

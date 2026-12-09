@@ -2246,3 +2246,348 @@ Decided with the author (PRD section 11, Fight):
   query overrides. Focused theme, doorway, station, dashboard and logbook checks
   pass (68 tests / 5 files), as does the production build. The blue archive and
   real exterior projection remain included in the release.
+
+## 2026-12-04 - Approved A/B dashboard and bridge-instrument polish
+
+- Implemented both approved mockups: a full-height three-stream Python side
+  projection and refined physical bridge consoles. Processing rails, queue bars,
+  an event stream, spectrum and buffer blocks surround all six dashboard tabs.
+  Real journey/system readouts remain accessible in the lower rail; decorative
+  playback never executes code or makes network requests. The journal stays
+  steady and retains native keyboard behavior and existing storage.
+- Independent code cadences share one 90 ms timer and reuse fixed DOM rows.
+  Hidden pages, reduced motion and dashboard teardown stop playback. Compact
+  layouts hide dense peripheral panels while keeping controls and live status.
+- Added original 768 x 256 blue instrument art: navigation/relay on the left,
+  command and actual hull-plan schematic centrally, reactor/power on the right.
+  Chamfered worn bezels, fasteners, vents, recessed glass, physical keys and
+  amber indicators stay within the existing console collision boxes. Owned
+  textures are built once and disposed with the ship. Tickers, a scan and thin
+  floating processing strips use uniforms in the existing renderer; no extra
+  lights, render context or per-frame texture uploads. Reduced motion freezes
+  shader time; room power still dims their standby glow.
+- Reduced the hull projection's overexposed edges and fine-detail intensity,
+  preserving the same geometry and selected-room/drone registration. Corrected
+  console housing occlusion and dashboard overflow after live visual review.
+- Validation: all 1022 tests across 96 files pass, with build, lint and targeted
+  formatting checks. Local browser review covered the live three-console art,
+  no shader errors, the busy archive, tab navigation and 1280/1000 px layouts.
+  Compact note-editor actions fit inside the panel. Hardware FPS measurement
+  remains pending. This increment is local and uncommitted after main 1b26c54.
+
+## 2026-12-04 — Ship atmosphere and shared onboard radio
+
+- Implemented the approved blue atmosphere terminal under Ship > Atmosphere,
+  alongside the existing Systems view. Night Watch, Quiet Study and Deep Cruise
+  presets, per-room brightness/warmth, console glow, steady fixtures and night
+  guide lights apply to the real ship without rebuilding its meshes.
+- Radio, electrical hum, ventilation, engine rumble and recorded announcements
+  have independent levels and mutes. Preferences can be remembered per device;
+  playback and background-listening consent never carry over to a new visit.
+- Added a manual-start shared station, previous/play/pause/next transport,
+  playlist, decorative spectrum, bounded bad-file recovery, and Reload station.
+  Each actual new-song start produces a brief Now Playing transmission; the
+  small player remains available while roaming and using activities. Returning
+  from a hidden tab resumes the same track without repeating the transmission.
+- Replaced automatic roaming/cruise music requests. Other inactive-page audio
+  remains suspended. Optional background listening continues only the radio;
+  the hidden flight simulation still waits.
+- public/radio/station.json accepts curated HTTPS or same-site tracks with
+  titles and artists. An empty track list uses the existing author music folder
+  for local testing. No soundtrack recordings were copied or published; clean
+  production builds need deliberately hosted tracks. See docs/ONBOARD-RADIO.md.
+- Validation: build and lint pass. The full-suite run and affected-file reruns
+  cover 1038 tests across 99 files; the existing visibility fixture was extended
+  to include the radio, and the 27-test follow-up passed. Live render/listening
+  review remains pending: the computer-use runtime could not initialize in this
+  session (CODEX_CLI_PATH unavailable). This increment remains local/uncommitted.
+
+## 2026-12-04 — Integrated Vector ship announcements
+
+- Bundled the first approved Vector / Multilingual v2 take for warp departure,
+  routine cabin cooldown and Anchorage Point, Aurelia, Cinder and Vesper Station
+  arrivals. All six MP3s live under src/audio/announcements and are imported by
+  Vite. Playback requires no ElevenLabs connection and uses no expiring media
+  URLs. No extra generations or credits were used during integration.
+- Destination IDs now select distinct arrival clips. Subtitles follow the
+  measured sentence timestamps. Warp and cooldown speech honour the atmosphere
+  volume/mute, pause, hidden-page handling and teardown. Radio volume dips under
+  announcements without restarting or advancing its song.
+- Departure now lasts 10.194 seconds, matching the beginning of the recorded
+  engaged line, and corrects material playback drift against the travel clock.
+  Journey ETAs include the longer preamble (Vesper is about 65 seconds). Cabin
+  lighting starts dimming 8.231 seconds after the cooldown intro; its final
+  low-power sentence can finish during the first part of the fade. The existing
+  two-minute cycle, dim/restore pattern and steady-lighting preference remain.
+- Travel comms defer pending cooldown speech, so arrival/warp and cooldown do
+  not overlap. A failed voice recording does not block travel or create a
+  continuous playback retry loop.
+- Source generation IDs, selected assets, durations and captions are recorded
+  in docs/voice/Vector-Integrated-Announcements.json. Arrival preview metadata
+  now records that integration is complete. Existing private soundtrack media
+  remains excluded from publication.
+- Verification: build and lint pass. Full-suite execution plus the 79-test
+  affected-file follow-up cover all 1050 tests across 100 files; old ETA
+  expectations were updated for the recorded preamble. All six assets return
+  HTTP 200/audio-mpeg, pass ffprobe duration checks and appear in dist/assets.
+  Live in-browser listening remains pending because the desktop helper cannot
+  initialize without CODEX_CLI_PATH. Work remains local/uncommitted; no deploy.
+
+## 2026-12-04: optional welcome briefing integrated
+
+The user chose the original ElevenLabs Drift take over the processed slower
+intercom preview and approved integration. The new landing explains exploration,
+learning, autopilot travel, the radio and traveller's log over the actual warm
+bridge. Enter ship / Continue voyage starts immediately; Brief me / Replay
+briefing opts into the 21.641-second custom Drift recording. Playback has timed
+captions, three highlighted orientation sections, pause/resume, replay, an
+expandable transcript and a skip action. The simulation stays on the title state
+until the player enters; completion never enters automatically. Audio pauses in
+hidden tabs, resumes only if it was playing, and stops before gameplay/disposal.
+Keyboard focus stays in the welcome dialog and movement keys cannot reach the
+game while it is open. Reduced motion freezes the signal animation and camera.
+
+Original generation casw5NDLK5enqW2b1oMg is bundled in
+src/audio/announcements/drift-welcome.mp3. No extra generation or live API calls;
+no API credentials or signed URLs are bundled. Provenance is updated in
+docs/voice/Drift-Welcome-Preview.json; the processed preview remains unintegrated.
+The recording byte-matches the approved original, and ffprobe reports 21.640998s.
+Browser review verified desktop and 390px layout, playback, advancing captions,
+pause/resume and skip-to-ship with no console errors. Existing uncommitted
+console, radio and Vector work is preserved. This increment is local only.
+
+Validation for the welcome increment: all 1059 tests pass across 100 files;
+production build, ESLint and targeted Prettier checks pass. Built output contains
+all seven bundled voice MP3s. Welcome MP3 serves HTTP 200 audio/mpeg, byte-matches
+the original source, and is not git-ignored. Existing bundle-size advisory remains.
+
+## 2026-12-04 - next-session plan consolidated
+
+User requested a complete plan before usage resets. Saved
+`docs/NEXT-SESSION-PLAN-2026-12-04.md` and added the latest pointer at the top of
+CONTINUITY.md. The plan distinguishes existing local features from unfinished
+First Watch drafts and visual concepts. Order: stabilise, combat capture/
+fullscreen/reticle/sensitivity, fatal rock collisions, opening/tour, exterior,
+destination arrivals, selected audio, then release review. It preserves the eight
+already-generated guide clips, explains Suno's separate export allowance and
+records the remaining testing/playtest requirements. Documentation only in this
+turn; no gameplay edits, media generation, Git writes or deployment.
+
+## 2026-12-04 - opening stabilisation (one increment only)
+
+User requested one development at a time. Completed the code/automated portion
+of Milestone 0 and stopped before combat controls. The current opening retains
+Explore freely / Continue voyage and the original Drift welcome under About.
+Unwired First Watch and newcomer preview entries stay hidden; product copy no
+longer advertises the unavailable tour. Preview labels, when supplied with a
+future guided callback, survive welcome completion/failure without save changes.
+Collapsing About pauses audio and reopening waits for explicit Resume. Nested
+closed details are excluded from the focus loop; old toggle listeners are
+removed on close. CSS hides the real #hint and lets the footer scroll naturally;
+progress pseudo-selectors are separated for browser compatibility. Parked guide
+files were formatted only, not integrated. README reflects available controls.
+
+Focused opening tests: 22 pass, including lifecycle, no autoplay, save-preserving
+preview, unavailable entries, focus and collapse/resume. Full run: 976 tests in
+96 files passed, with four worker-start timeouts. Targeted rerun of those four
+files using --maxWorkers=2 passed all 90 tests. Combined 1066/1066 tests in 100
+files. Build/type check, ESLint, targeted Prettier and diff checks pass.
+Two CUA requests timed out/reset the kernel, so no new live browser verification
+was completed. Localhost 5174 responds HTTP 200. Browser layout/native interaction
+review remains pending; do not represent automated DOM tests as visual proof.
+No media generation, Git writes or production deployment. Next increment is
+combat controls/aim visibility, after considering that pending browser review.
+
+## 2026-12-04 - combat controls and aim visibility (one increment)
+
+Implemented Milestone 1. Combat starts paused behind Ready to fly; Play/Resume
+requests Pointer Lock and Play fullscreen requests monitor fullscreen from the
+same gesture. Failed/unavailable lock leaves the fight paused with an explicit
+free-cursor option. Escape, P, focus/tab loss, capture/fullscreen loss, results
+and close release input. Resume is always explicit. Pending requests are
+cancelled on hiding the page, and stale promises cannot steal a newer capture.
+Free-cursor play pauses when the mouse leaves the canvas.
+
+Shared cyan/white outlined reticle now covers tactical, cockpit and chase views;
+acquiring progress and an amber square/LOCKED label distinguish lock state.
+Critical readout text is larger. Relative input uses gentle 55% sensitivity;
+125% reticle size and sensitivity are adjustable with Restore defaults, saved
+independently of voyage progress. View switches and resizes do not change gun
+aim until actual movement. Pause controls retain native keyboard activation,
+slider arrows, a focus loop and the Q retreat shortcut.
+
+All 45 focused overlay/capture/preferences tests pass. The wider combat run also
+passes all 171 tests across 12 files; including preferences gives 174 passing
+tests across 13 files. Production build, final type/lint, changed-code formatting
+and diff checks pass. Full-suite attempts stalled before reporting results and
+were stopped.
+CUA tab attachment and fresh-tab creation timed out, so native mouse/fullscreen,
+multi-monitor behaviour and subjective reticle/sensitivity review remain pending.
+No collision rule, opening/tour, exterior, arrival or audio changes in this
+increment. No Git writes or production deployment.
+
+## 2026-12-04 - fatal asteroid collisions (one increment)
+
+Completed Milestone 2 locally. Physical hull contact with an asteroid now ends
+Rookie/Ace drills in tactical, cockpit and chase views, regardless of shields.
+Continuous collision checks use relative travel plus angular enclosures refined
+to 0.001 world units, preventing tunnelling through moving or spinning rocks.
+The original chipped cockpit outline is now cached and shared by the simulation
+and all views. Decorative distant debris remains visual only. Projectile rock
+hits and enemy avoidance retain their existing behaviour.
+
+Collision is resolved before firing/scoring in its step. It emits one terminal
+loss, stops the hull at contact, and clears boost/lock. Fatal ordinary damage
+also stops subsequent shots, body collisions, wave bonuses and scoring; final
+wave expiry cannot race a loss into a win. Recycled rocks are checked before
+teleporting, then placed clear of the player. Initial/retry spawn clearance is
+covered across seeded scenes.
+
+Capture releases immediately on collision. A short impact cue and specific
+ship-computer line lead into Collision — Ship lost, with Retry and Return to
+deck. Retry creates a fresh drill but waits for Play to capture input. Start/
+pause copy explains that shielded asteroid contact is fatal and dim debris is
+scenery. Results focus their first action for keyboard use.
+
+All 189 combat tests across 13 files pass, including geometry near misses,
+boost/moving/spinning contact, safe spawns/recycling, terminal races, cues and
+collision Retry/Return in all views. Final type check, ESLint, production build,
+targeted Prettier and diff checks pass; existing bundle-size advisory remains.
+The full suite was not rerun this increment. Native CUA attachment again timed
+out/reset, so visual/native/multi-monitor playtesting remains pending. No Git
+writes, deployment or generated media. Stop here for review; cinematic opening
+and playable First Watch are the next increment.
+
+## 2026-12-04 - playable First Watch tour
+
+Integrated the parked First Watch work using all eight existing Drift MP3s.
+The opening enables Begin first watch and a safe saved-voyage newcomer preview;
+pause offers replay. Game observes actual RMB look, movement under player input,
+deck opening, underway travel, Atmosphere/Logbook and the Visual Learning Lab.
+Steps wait for those actions or an explicit Skip; starting/replaying places the
+drone near the command table and keeps the checkpoint, companions, journal,
+preferences and current journey. Existing underway travel advances the course
+step without setting a new course. Free-play developer shortcuts still work.
+
+The small blue card provides captions, replay voice, persistent session mute,
+minimise, Skip step/guide and explicit completion. Its marker uses the real table
+position and respects reduced motion. Mounting inside dashboard/activity modals
+keeps keyboard focus accessible. Responsive dashboard positioning uses a sizing
+observer, with cleanup on close and no layout reads on each fixed update. A
+compact lab completion banner preserves activity space. Closing completion
+leaves an open lab usable, with no title/reset transition.
+
+Travel recordings reserve priority while loading and preempt guidance before
+playback. Guidance resumes at its existing position. Cabin speech pauses before
+every guide clip/replay, and the pending countdown defers while the guide speaks.
+Radio ducking follows actual speech. Ship-announcement volume, manual mute,
+visibility/pause, decode failure and stale play promises are handled. Input
+release clears held keys, edge presses and old look deltas as overlays/controls
+take focus. World flight keys still work after using the non-modal guide;
+button activation and modal navigation remain contained.
+
+Live browser review worked this time. Verified movement, E/deck, Atmosphere,
+Logbook, Training/lab, completion, pause/resume, mute and replay; desktop
+1280x720 and dashboard at 800x850. Found and fixed inherited pointer-events:none
+on dashboard guide controls, and checked the compact completion layout after a
+fresh reload. Viewport reset; local tab refreshed at the opening and kept ready
+for Begin first watch. No browser errors were reported. RMB and course were
+skipped during native review to keep the saved voyage at Anchorage; manual
+right-drag, Engage/warp/arrival listening and split-boundary listening remain.
+
+Full run: 1,119 tests passed, four failed due old mock Game fixtures missing
+input.release or firstWatch.suspend. Updated those fixtures and strengthened
+their assertions. All 83 tests across eight affected files now pass, including
+the newly added voice-priority regression. A final 15-test tour/Game rerun after
+the input-focus refinement passes. Final type check, ESLint, production build,
+targeted Prettier and diff checks pass. Full suite was not repeated after the
+targeted fixture corrections. The build bundles all eight tour MP3s alongside
+the original seven recordings; existing bundle-size advisory remains.
+
+README, docs/FIRST-WATCH.md, continuity and the milestone plan are updated.
+No new recordings or credits, Git writes or deployment. The cinematic opening
+camera/backdrop is still a separate pending increment; exterior and arrival
+polish remain parked.
+
+## 2026-12-04 - cinematic opening and local preview recovery
+
+Completed the opening increment using the real existing hull and space renderer.
+The independent opening camera leaves menu space on the left, with the ship and
+a large decorative Aurelia in the right-side background. Portrait framing places
+the hull above the scrollable controls. Opening time advances only while visible
+and without reduced motion; the still alternative freezes scene animation too.
+The space scene idles its engines/stars instead of reflecting an ongoing journey
+behind the title. Temporary warm key colour is restored on entry.
+
+Both guided and free entry call restoreJourney before starting play. The actual
+location's body/scale/ring placement, engine level, normal lighting and exterior
+visibility are restored; the decorative planet does not leak into the cabin.
+Menu text now names charts, the journal and radio, and the guided entry explicitly
+offers voice or text and skipping. The existing welcome recording remains optional.
+
+Investigated the reported First Watch access problem while progressing the next
+item. The previous local server was down: its cached tab could display the old
+game but a fresh request refused connection. Started Vite on 127.0.0.1:5174 and
+opened a fresh tab. Verified First Watch opens and Continue keeps Anchorage Point.
+The specific entry problem is no longer reproduced. Kept the new tab at the
+opening; viewport overrides reset. Server remains running. README records how
+to restart the same port and keep its terminal open.
+
+All 72 focused tests across eight files pass: opening motion/framing, idle-to-
+journey restoration, real celestial reset, existing travel, title/guide and
+background-audio checks. Type check, ESLint, production build, targeted formatting
+and diff checks pass. Native visual review at 1280x720 and 800x900 passed. No new
+full-suite pass or hardware FPS measurement is claimed; the existing bundle-size
+advisory remains. No Git writes, deployment or media generation. Stop here for
+review; exterior polish and destination arrivals remain the next increments.
+
+## 2026-12-06 - planet-edge cinematic landing
+
+Implemented the approved visual direction locally: a huge shadowed planet,
+warm horizon sunrise, thin blue atmosphere and a sparse stable starfield.
+OpeningBackdrop is a single title-only full-screen shader behind the actual
+existing hull; terrain and cloud detail are procedural. No image generation,
+external download, new provider connection or credit use was needed for code.
+The rendered hull stays recognisable, framed smaller on desktop and above the
+menu in portrait. The camera and backdrop animation share the existing
+reduced-motion clock. Menu styling uses aged digital type, orbital nodes,
+restrained cyan selection glow and actual saved-location footer copy. Kept
+First Watch, Continue/Explore, newcomer preview, accessibility focus and
+optional intercom playback; no decorative nonfunctional settings button.
+
+Title entry hides ordinary stars and celestial bodies; entering the ship
+restores visibility plus the original light direction, colour and intensity.
+Both guided and free sessions were checked in the real browser at Anchorage.
+Desktop 1440x900 and portrait 390x844 were visually checked, then the viewport
+override was reset and the local landing tab left open. No shader errors in
+the browser console. 72 focused tests across eight files, TypeScript, ESLint,
+Vite build, targeted formatting and diff checks pass. Existing bundle
+size advisory remains. No full-suite run, FPS benchmark, Git writes or deploy.
+
+## 2026-12-08 - dbt interface prototype in the activity experiment
+
+Implemented the approved mockup on experiment/dbt-lab in the separate
+DRIFT-Experiments copy: one navy glass workspace over the blurred actual ship,
+scripted streaming guidance, and a schema.yml editor. The original practice
+names/describes fuel_transfers, then documents transfer_id. Parsed YAML feedback,
+hints, reset confirmation, independent local drafts, explicit finish/return,
+reduced-motion text and keyboard containment are included. The ship rendering,
+travel and existing audio continue. This is local YAML practice, without a dbt
+runtime, SQL execution, warehouse or live tutor. Prose meaning is not graded.
+
+Training offers dbt and the ten-chart archive; the physical terminal opens dbt
+in this branch. Explore-Dbt-Lab.cmd starts port 5197 with ?dbt. Choose free entry
+to open the workspace. First Watch recognises both modules and shares its compact
+modal layout. See docs/DBT-LAB.md for controls, scope and primary references.
+
+Validation: full suite 1,152/1,152 across 107 files passed. After the final
+reveal-button focus refinement and jsdom focus-timer assertion correction,
+all 49 focused tests across five affected files passed. Final production build,
+full ESLint plus affected-file follow-up, changed-code formatting and diff checks
+pass. The existing build bundle-size advisory remains. Browser attachment failed
+with no ChatGPT browser route; shell HTTP probing was denied socket access.
+Vite reported ready on 5197. No live visual/native-input, listening or hardware
+performance verification is claimed. The server remains running for user review.
+Both continuity files were updated. Original workspace gameplay was preserved.
+Changes remain local and uncommitted; no deployment. Next: user playtest before
+adding lessons or real execution.

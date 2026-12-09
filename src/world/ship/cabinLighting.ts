@@ -1,10 +1,11 @@
 import { MathUtils } from 'three';
 import { gameConfig } from '../../config/gameConfig';
+import { COOLDOWN_DIM_SECONDS, shipVoice } from '../../content/shipVoice';
 
 const settings = gameConfig.interior.powerSave;
 const cycleDuration = settings.fadeDownSeconds + settings.dimSeconds + settings.fadeUpSeconds;
-// Two seconds for "Power cooldown cycle in", then five spoken beats.
-export const COUNTDOWN_SECONDS = 7;
+// Measured start of “Entering low-power mode” in the approved Vector take.
+export const COUNTDOWN_SECONDS = COOLDOWN_DIM_SECONDS;
 
 export interface CabinPowerStatus {
   readonly automatic: boolean;
@@ -19,8 +20,13 @@ export class CabinPowerCycle {
   private automatic = true;
   voice = true;
 
-  advance(dt: number): void {
+  advance(dt: number, travelAnnouncement = false): void {
+    const waitingForCycle = this.startAt !== null && this.startAt >= this.seconds;
     this.seconds += dt;
+    // Travel comms have priority. Restart a pending countdown afterwards rather
+    // than talking over an arrival or jumping into its middle.
+    if (travelAnnouncement && waitingForCycle && this.startAt !== null)
+      this.startAt = Math.max(this.startAt, this.seconds + COUNTDOWN_SECONDS);
     if (this.startAt !== null && this.seconds - this.startAt >= cycleDuration) {
       if (this.automatic) {
         const completed =
@@ -55,7 +61,8 @@ export class CabinPowerCycle {
 
   get voiceOffset(): number | null {
     const left = this.untilStart;
-    return this.voice && left > 0 && left <= COUNTDOWN_SECONDS ? COUNTDOWN_SECONDS - left : null;
+    const offset = Math.round((COUNTDOWN_SECONDS - left) * 1e6) / 1e6;
+    return this.voice && offset >= 0 && offset < shipVoice.cooldown.duration ? offset : null;
   }
 
   get snapshot(): CabinPowerStatus {

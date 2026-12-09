@@ -77,6 +77,11 @@ export function recipeFor(event: CombatEvent): readonly SoundRecipe[] {
     case 'won':
       return [tone(390, 780, 0.7, 0.35)];
     case 'lost':
+      if (event.reason === 'collision')
+        return [
+          { kind: 'noise', seconds: 0.4, volume: 0.6, cutoffHz: 450 },
+          tone(85, 30, 0.3, 0.3),
+        ];
       return [{ kind: 'noise', seconds: 1.2, volume: 1, cutoffHz: 400 }, tone(80, 20, 1, 0.5)];
     default:
       return [];

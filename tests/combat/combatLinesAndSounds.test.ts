@@ -79,6 +79,13 @@ describe('combat sounds', () => {
     expect(kinds).toEqual(['noise', 'tone']);
   });
 
+  it('collision has a short impact cue and a specific drill message', () => {
+    const event = { type: 'lost', score: 0, reason: 'collision' } as const;
+    expect(momentFor(event, 0)).toBe('collision');
+    expect(new CombatVoice().say('collision')).toContain('Asteroid collision');
+    expect(recipeFor(event).every((r) => r.seconds <= 0.4 && r.volume <= 0.6)).toBe(true);
+  });
+
   it('every volume stays within the effects level (0..1)', () => {
     const events: CombatEvent[] = [
       { type: 'laserFired', at },
