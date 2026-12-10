@@ -34,7 +34,10 @@ async function bootstrap(): Promise<void> {
   });
 
   const landing = new URLSearchParams(location.search).get('landing');
-  if (landing === 'nebula' || landing === 'orbit') {
+  if (landing === null || landing === 'cabin') {
+    const { showCabinMenu } = await import('./ui/cabinMenu');
+    closePreview = showCabinMenu(launch);
+  } else if (landing === 'nebula' || landing === 'orbit') {
     const { showNebulaMenu } = await import('./ui/nebulaMenu');
     const orbit = landing === 'orbit' ? await import('./ui/orbitalScene') : undefined;
     closePreview = showNebulaMenu(launch, orbit?.mountOrbitalScene);
