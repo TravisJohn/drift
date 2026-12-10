@@ -31,6 +31,9 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /** A cinematic main menu. First Watch and free play both require explicit gestures. */
 export class TitleScreen {
   private root: HTMLDivElement | null = null;
+  private main: HTMLDivElement | null = null;
+  private readonly pointer = { x: 0, y: 0 };
+  private readonly easedPointer = { x: 0, y: 0 };
   private media: WelcomeMedia | null = null;
   private callbacks: TitleScreenCallbacks | null = null;
   private wantsPlayback = false;
@@ -56,6 +59,36 @@ export class TitleScreen {
   get isOpen(): boolean {
     return this.root !== null;
   }
+  get parallax(): Readonly<{ x: number; y: number }> {
+    return this.easedPointer;
+  }
+  /** Use the game's clock, so there is no extra animation loop to leave running after boarding. */
+  updateMotion(dt: number, reducedMotion: boolean): void {
+    const ease = 1 - Math.exp(-Math.max(0, Math.min(dt, 0.1)) * 3.2);
+    for (const axis of ['x', 'y'] as const) {
+      this.easedPointer[axis] = reducedMotion
+        ? 0
+        : this.easedPointer[axis] + (this.pointer[axis] - this.easedPointer[axis]) * ease;
+    }
+    if (this.main) {
+      this.main.style.setProperty('--opening-x', `${-this.easedPointer.x * 5}px`);
+      this.main.style.setProperty('--opening-y', `${-this.easedPointer.y * 3.5}px`);
+    }
+  }
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (event.pointerType === 'touch') return; // Leave mobile scrolling and controls native.
+    this.pointer.x = Math.max(
+      -1,
+      Math.min(1, (event.clientX / Math.max(1, window.innerWidth)) * 2 - 1),
+    );
+    this.pointer.y = Math.max(
+      -1,
+      Math.min(1, (event.clientY / Math.max(1, window.innerHeight)) * 2 - 1),
+    );
+  };
+  private readonly resetPointer = (): void => {
+    this.pointer.x = this.pointer.y = 0;
+  };
   show(callbacks: TitleScreenCallbacks, parent: HTMLElement = document.body): void {
     this.close();
     this.callbacks = callbacks;
@@ -66,6 +99,7 @@ export class TitleScreen {
     panel.setAttribute('aria-modal', 'true');
     panel.setAttribute('aria-labelledby', 'welcome-name');
     const main = el('div', 'welcome-main');
+    this.main = main;
     const name = el('h1', '', 'DRIFT');
     name.id = 'welcome-name';
     main.append(
@@ -195,9 +229,20 @@ export class TitleScreen {
     document.documentElement.classList.add('at-opening');
     document.addEventListener('visibilitychange', this.onVisibility);
     document.addEventListener('keydown', this.onKeyDown, true);
+    this.root.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    this.root.addEventListener('pointerleave', this.resetPointer);
+    window.addEventListener('blur', this.resetPointer);
+    window.addEventListener('resize', this.resetPointer);
     (callbacks.onFirstWatch ? this.guided : this.begin).focus();
   }
   close(): void {
+    this.root?.removeEventListener('pointermove', this.onPointerMove);
+    this.root?.removeEventListener('pointerleave', this.resetPointer);
+    window.removeEventListener('blur', this.resetPointer);
+    window.removeEventListener('resize', this.resetPointer);
+    this.resetPointer();
+    this.easedPointer.x = this.easedPointer.y = 0;
+    this.main = null;
     this.about.removeEventListener('toggle', this.onAboutToggle);
     this.attempt++;
     this.wantsPlayback = false;
