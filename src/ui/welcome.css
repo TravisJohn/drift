@@ -29,6 +29,7 @@
   position: relative;
   flex-shrink: 0;
   width: min(530px, 42vw);
+  transform: translate3d(var(--opening-x, 0px), var(--opening-y, 0px), 0);
 }
 #title .welcome-kicker {
   margin: 0 0 38px;
@@ -309,6 +310,7 @@
   }
   #title .welcome-main {
     width: min(460px, 100%);
+    transform: none;
   }
   #title h1 {
     font-size: clamp(42px, 9vw, 64px);
@@ -329,6 +331,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  #title .welcome-main {
+    transform: none;
+  }
   #title.briefing-playing .welcome-wave i,
   #title .welcome-guided::before {
     animation: none;

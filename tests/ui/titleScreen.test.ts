@@ -59,6 +59,46 @@ describe('TitleScreen', () => {
     expect(begin).toHaveBeenCalledOnce();
     expect(factory).not.toHaveBeenCalled();
   });
+  it('eases cursor motion, settles on exit, and ignores touch scrolling', () => {
+    screen.show({ onBegin: vi.fn() });
+    const root = document.querySelector<HTMLElement>('#title')!;
+    const move = (x: number, y: number, pointerType = 'mouse'): void => {
+      const event = new MouseEvent('pointermove', { clientX: x, clientY: y });
+      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      root.dispatchEvent(event);
+    };
+    move(window.innerWidth, window.innerHeight);
+    screen.updateMotion(1 / 60, false);
+    expect(screen.parallax.x).toBeGreaterThan(0);
+    expect(screen.parallax.x).toBeLessThan(0.1);
+    for (let i = 0; i < 180; i++) screen.updateMotion(1 / 60, false);
+    expect(screen.parallax.x).toBeCloseTo(1, 3);
+    root.dispatchEvent(new Event('pointerleave'));
+    for (let i = 0; i < 180; i++) screen.updateMotion(1 / 60, false);
+    expect(screen.parallax.x).toBeCloseTo(0, 3);
+    move(0, 0, 'touch');
+    screen.updateMotion(1 / 60, false);
+    expect(screen.parallax.x).toBeCloseTo(0, 3);
+  });
+  it('stops parallax immediately for reduced motion and removes listeners on close', () => {
+    screen.show({ onBegin: vi.fn() });
+    const root = document.querySelector<HTMLElement>('#title')!;
+    const move = new MouseEvent('pointermove', { clientX: window.innerWidth, clientY: 0 });
+    root.dispatchEvent(move);
+    screen.updateMotion(0.1, false);
+    expect(screen.parallax.x).toBeGreaterThan(0);
+    screen.updateMotion(0.1, true);
+    expect(screen.parallax).toEqual({ x: 0, y: 0 });
+    const main = root.querySelector<HTMLElement>('.welcome-main')!;
+    expect(main.style.getPropertyValue('--opening-x')).toBe('0px');
+    screen.close();
+    root.dispatchEvent(move);
+    screen.updateMotion(0.1, false);
+    expect(screen.parallax).toEqual({ x: 0, y: 0 });
+    screen.show({ onBegin: vi.fn() });
+    screen.updateMotion(0.1, false);
+    expect(screen.parallax).toEqual({ x: 0, y: 0 });
+  });
   it('keeps the explanation for returning players and displays their checkpoint', () => {
     screen.show({ onBegin: vi.fn(), dockedAt: 'Vesper Station' });
     expect(text('.welcome-checkpoint')).toContain('Vesper Station');

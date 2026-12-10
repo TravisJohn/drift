@@ -1,0 +1,298 @@
+.cabin-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  isolation: isolate;
+  overflow: hidden;
+  background: #090f18;
+}
+.cabin-scene,
+.cabin-sky,
+.cabin-stars,
+.cabin-interior,
+.cabin-glass {
+  position: absolute;
+  inset: -2%;
+  pointer-events: none;
+}
+.cabin-sky {
+  background:
+    radial-gradient(ellipse at 72% 33%, #1c2c4333, transparent 48%),
+    radial-gradient(ellipse at 95% 76%, #26304c55, transparent 58%), #040910;
+  transform: translate3d(var(--sky-x, 0px), var(--sky-y, 0px), 0);
+}
+.cabin-stars i {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: #d6dde6;
+}
+.cabin-nebula,
+.cabin-horizon {
+  position: absolute;
+  inset: -5%;
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+.cabin-nebula {
+  background: url('../combat/scenery/dust-nebula.webp') center / cover no-repeat;
+}
+.cabin-horizon {
+  background: url('./orbital-horizon.webp') center / cover no-repeat;
+  transform: translate3d(var(--horizon-x, 0px), var(--horizon-y, 0px), 0);
+}
+.cabin-menu[data-window-view='nebula'] .cabin-nebula,
+.cabin-menu[data-window-view='planet'] .cabin-horizon {
+  opacity: 1;
+}
+.cabin-interior {
+  background: url('./cabin-interior.webp') center / cover no-repeat;
+  transform: translate3d(var(--cabin-x, 0px), var(--cabin-y, 0px), 0);
+}
+.cabin-glass {
+  background:
+    linear-gradient(90deg, #0b08082e, transparent 46%),
+    linear-gradient(0deg, #0b080847, transparent 22%);
+}
+.cabin-menu #title {
+  background: transparent;
+  color: #f0dec2;
+  font-family: 'Segoe UI', sans-serif;
+}
+.cabin-menu #title .welcome-panel {
+  padding: clamp(62px, 17vh, 190px) clamp(28px, 6.1vw, 120px) 28px;
+}
+.cabin-menu #title .welcome-main {
+  width: min(540px, 41vw);
+}
+.cabin-menu #title .welcome-kicker {
+  color: #cfb794;
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  margin: 0 0 31px;
+}
+.cabin-menu #title h1 {
+  font:
+    300 clamp(48px, 5.7vw, 98px)/1.1 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.31em;
+  margin: 0 0 22px;
+  color: #f3e5cf;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  text-shadow: 0 2px 24px #00000055;
+}
+.cabin-menu #title .tagline {
+  color: #f0dfc6;
+  font:
+    400 clamp(12px, 1vw, 16px)/1.7 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.02em;
+  margin-bottom: 10px;
+}
+.cabin-menu #title .welcome-purpose {
+  color: #c9b396;
+  font:
+    12px/1.7 'Segoe UI',
+    sans-serif;
+  margin-bottom: 28px;
+}
+.cabin-menu #title .welcome-actions {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0;
+  align-items: stretch;
+}
+.cabin-menu #title .welcome-actions::before,
+.cabin-menu #title .welcome-actions button::before {
+  display: none;
+}
+.cabin-menu #title .welcome-guided,
+.cabin-menu #title .begin {
+  min-height: 44px;
+  padding: 12px 17px;
+  border: 1px solid #e6bc7777;
+  border-radius: 5px;
+  background: #17100ac4;
+  color: #ebd5b2;
+  text-transform: none;
+  letter-spacing: 0.025em;
+  text-indent: 0;
+  font:
+    400 12px/1.5 'Segoe UI',
+    sans-serif;
+}
+.cabin-menu #title .welcome-guided {
+  background: #e4b975;
+  color: #20160b;
+  border-color: #edcc94;
+}
+.cabin-menu #title .welcome-menu-label {
+  font:
+    600 12px/1.5 'Segoe UI',
+    sans-serif;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.cabin-menu #title .welcome-menu-detail {
+  display: none;
+}
+.cabin-menu #title .welcome-checkpoint {
+  width: 100%;
+  color: #c2ac8c;
+  font-size: 10px;
+  margin: 0;
+}
+.cabin-menu #title .welcome-preview {
+  color: #c7af8f;
+}
+.cabin-menu #title .welcome-about {
+  margin: 16px 0 0;
+  color: #d9c2a0;
+  font-size: 11px;
+}
+.cabin-menu #title .welcome-description {
+  color: #e0c9aa;
+}
+.cabin-menu #title .welcome-player {
+  background: #17100eef;
+  border-color: #c19c6555;
+}
+.cabin-menu #title .welcome-channel,
+.cabin-menu #title .welcome-playback,
+.cabin-menu #title .welcome-caption,
+.cabin-menu #title .welcome-audio-note {
+  color: #e3caab;
+}
+.cabin-menu #title .welcome-brief,
+.cabin-menu #title .welcome-pause {
+  color: #ebd0ab;
+  border-color: #d3a97077;
+}
+.cabin-menu #title button:hover,
+.cabin-menu #title summary:hover {
+  background-color: #dba95725;
+  color: #fff0d7;
+  text-shadow: none;
+}
+.cabin-menu #title .welcome-guided:hover {
+  color: #21180d;
+  background: #f3cf93;
+}
+.cabin-menu #title :is(button, summary):focus-visible {
+  outline-color: #f1d4a3;
+}
+.cabin-menu #title .welcome-controls {
+  font:
+    9px/1.8 Consolas,
+    monospace;
+  letter-spacing: 0.15em;
+  color: #e1c49c;
+  padding-right: 430px;
+}
+.cabin-menu #title .welcome-controls span:last-child {
+  display: none;
+}
+.cabin-menu #title .cabin-tools {
+  position: absolute;
+  right: clamp(28px, 4vw, 80px);
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cabin-menu #title .cabin-motion,
+.cabin-menu #title .cabin-views {
+  color: #e4c69a;
+  font:
+    10px/1.5 Consolas,
+    monospace;
+  padding: 7px 12px;
+  border: 1px solid #ba925a55;
+  background: #170e08b0;
+  border-radius: 4px;
+}
+.cabin-menu #title .cabin-views {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+}
+.cabin-menu #title .cabin-views > span {
+  padding: 0 8px;
+  color: #c2a986;
+}
+.cabin-menu #title .cabin-views button {
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  color: #d3b994;
+  padding: 5px 9px;
+  font: inherit;
+}
+.cabin-menu #title .cabin-views button[aria-pressed='true'] {
+  color: #ffe0ad;
+  background: #d3a56630;
+}
+.cabin-menu #title .cabin-motion:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+@media (max-aspect-ratio: 6/5) {
+  .cabin-interior {
+    background-position: 61% center;
+  }
+  .cabin-horizon {
+    background-position: 65% center;
+  }
+  .cabin-nebula {
+    background-position: 44% center;
+  }
+  .cabin-menu #title {
+    background: linear-gradient(0deg, #100b08f2 0%, #100b08e6 35%, #100b0844 66%, transparent 85%);
+  }
+  .cabin-menu #title .welcome-panel {
+    padding: 42vh 28px 24px;
+  }
+  .cabin-menu #title .welcome-main {
+    width: min(540px, 100%);
+  }
+  .cabin-menu #title h1 {
+    font-size: clamp(44px, 12vw, 76px);
+  }
+  .cabin-menu #title .welcome-kicker {
+    margin-bottom: 18px;
+  }
+  .cabin-menu #title .welcome-controls {
+    margin-top: 40px;
+    padding-right: 0;
+  }
+  .cabin-menu #title .cabin-tools {
+    position: static;
+    align-self: flex-start;
+    margin-top: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cabin-nebula,
+  .cabin-horizon {
+    transition: none;
+  }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 6/5) {
+  .cabin-menu #title .welcome-panel {
+    padding-top: 34px;
+  }
+  .cabin-menu #title .welcome-kicker {
+    margin-bottom: 14px;
+  }
+  .cabin-menu #title h1 {
+    font-size: 50px;
+    margin-bottom: 12px;
+  }
+  .cabin-menu #title .welcome-purpose {
+    margin-bottom: 16px;
+  }
+}
